@@ -182,9 +182,10 @@
       windSpeed: 1.15,
       counterweightsEnabled: true,
       towers: [
-        { id: 1, label: 'I', x: 220, y: 392, height: 156, scale: 0.96, spinSpeed: 2.2, phase: 0.0, power: 1.0, rotorAngle: 60, targetAngle: 90, cupCount: 3 },
-        { id: 2, label: 'II', x: 480, y: 334, height: 196, scale: 1.1, spinSpeed: 2.7, phase: 1.2, power: 1.0, rotorAngle: 225, targetAngle: 90, cupCount: 3 },
-        { id: 3, label: 'III', x: 740, y: 392, height: 156, scale: 0.96, spinSpeed: 2.4, phase: 2.4, power: 1.0, rotorAngle: 150, targetAngle: 90, cupCount: 3 },
+        { id: 1, label: 'I', x: 165, y: 392, height: 152, scale: 0.94, spinSpeed: 2.2, phase: 0.0, power: 1.0, rotorAngle: 45, targetAngle: 90, cupCount: 3 },
+        { id: 2, label: 'II', x: 375, y: 334, height: 186, scale: 1.04, spinSpeed: 2.6, phase: 0.9, power: 1.08, rotorAngle: 210, targetAngle: 75, cupCount: 4 },
+        { id: 3, label: 'III', x: 585, y: 334, height: 186, scale: 1.04, spinSpeed: 2.5, phase: 1.8, power: 0.95, rotorAngle: 150, targetAngle: 105, cupCount: 4 },
+        { id: 4, label: 'IV', x: 795, y: 392, height: 152, scale: 0.94, spinSpeed: 2.4, phase: 2.6, power: 1.05, rotorAngle: 285, targetAngle: 90, cupCount: 3 },
       ],
     },
     {
@@ -1217,6 +1218,28 @@
     drawStonePlatform(630, 392, 290, 148, false);
     drawBalustrade(52, 384, 92, 3);
     drawBalustrade(816, 384, 92, 3);
+
+    // Multi-node jade conduit links between towers on multi-tower levels (3+)
+    if (anemometerTowers.length >= 3) {
+      ctx.save();
+      for (let i = 0; i < anemometerTowers.length - 1; i++) {
+        const a = anemometerTowers[i];
+        const b = anemometerTowers[i + 1];
+        const bothBalanced = a.isBalanced && b.isBalanced;
+        const ay = a.y - (a.height + 8) * a.scale;
+        const by = b.y - (b.height + 8) * b.scale;
+        ctx.strokeStyle = bothBalanced
+          ? 'rgba(110, 240, 194, 0.58)'
+          : 'rgba(230, 198, 124, 0.24)';
+        ctx.lineWidth = bothBalanced ? 2.4 : 1.5;
+        ctx.setLineDash([7, 6]);
+        ctx.beginPath();
+        ctx.moveTo(a.x, ay);
+        ctx.lineTo(b.x, by);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
 
     // Anemometer towers
     for (let i = 0; i < anemometerTowers.length; i++) {
