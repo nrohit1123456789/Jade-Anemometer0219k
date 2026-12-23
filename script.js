@@ -102,6 +102,16 @@
     return (Math.cos(diffRad) + 1) * 0.5;
   }
 
+  function computeTowerWindSpeed(tower, includeGust = true) {
+    const baseMs = CONFIG.windSpeed * 12; // Level base wind in m/s
+    const eff = computeTowerEfficiency(tower);
+    const gust = includeGust
+      ? Math.sin(state.time * 1.45 + tower.phase) * 0.45 * CONFIG.windSpeed
+      : 0;
+    const raw = baseMs * (0.22 + 0.78 * eff) * tower.power + gust;
+    return Math.max(0, Number(raw.toFixed(1)));
+  }
+
   // Active towers for the currently loaded level (repopulated by applyLevel)
   let anemometerTowers = [];
 
@@ -1025,6 +1035,60 @@
     ctx.restore();
   }
 
+  function drawTowerWindGauge(tower, isSelected) {
+    const gaugeW = 92;
+    const gaugeH = 34;
+    const gx = tower.x - gaugeW / 2;
+    const gy = tower.y + 14;
+    const maxMs = 32;
+    const speed = tower.windSpeedMs ?? computeTowerWindSpeed(tower, false);
+    const fillRatio = Math.max(0, Math.min(1, speed / maxMs));
+
+    ctx.save();
+    // Gauge panel
+    ctx.fillStyle = isSelected ? 'rgba(11, 32, 27, 0.92)' : 'rgba(9, 24, 21, 0.82)';
+    ctx.strokeStyle = isSelected ? 'rgba(230, 198, 124, 0.85)' : 'rgba(76, 212, 169, 0.42)';
+    ctx.lineWidth = isSelected ? 1.6 : 1.1;
+    ctx.beginPath();
+    ctx.roundRect(gx, gy, gaugeW, gaugeH, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    // Label & m/s readout
+    ctx.textBaseline = 'middle';
+    ctx.font = '700 9px system-ui, -apple-system, sans-serif';
+    ctx.fillStyle = '#e6c67c';
+    ctx.textAlign = 'left';
+    ctx.fillText(`T${tower.label}`, gx + 7, gy + 11);
+
+    ctx.font = '600 10px system-ui, -apple-system, sans-serif';
+    ctx.fillStyle = '#eef7f3';
+    ctx.textAlign = 'right';
+    ctx.fillText(`${speed.toFixed(1)} m/s`, gx + gaugeW - 7, gy + 11);
+
+    // Gauge bar track
+    const barX = gx + 7;
+    const barY = gy + 22;
+    const barW = gaugeW - 14;
+    const barH = 5;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.beginPath();
+    ctx.roundRect(barX, barY, barW, barH, 3);
+    ctx.fill();
+
+    // Active wind-speed fill gradient
+    const fillGrad = ctx.createLinearGradient(barX, 0, barX + barW, 0);
+    fillGrad.addColorStop(0, '#2d9d7a');
+    fillGrad.addColorStop(0.65, '#59e0b4');
+    fillGrad.addColorStop(1, '#e6c67c');
+    ctx.fillStyle = fillGrad;
+    ctx.beginPath();
+    ctx.roundRect(barX, barY, Math.max(3, barW * fillRatio), barH, 3);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
   function drawTerraceEnvironment() {
     // Upper central imperial terrace
     drawStonePlatform(330, 340, 300, 90, true);
@@ -1041,6 +1105,15 @@
     // Anemometer towers
     for (let i = 0; i < anemometerTowers.length; i++) {
       drawAnemometerTower(anemometerTowers[i], i);
+    }
+
+    // Separate live wind-speed gauge for every tower during active play
+    if (state.gameState !== GAME_STATES.MENU
+      && state.gameState !== GAME_STATES.INSTRUCTIONS
+      && state.gameState !== GAME_STATES.LEVEL_SELECT) {
+      for (let i = 0; i < anemometerTowers.length; i++) {
+        drawTowerWindGauge(anemometerTowers[i], i === state.selectedTowerIndex);
+      }
     }
 
     // Foreground grand terrace floor
@@ -1130,6 +1203,7 @@
     if (!tower) return;
     tower.rotorAngle = normalizeAngle(tower.rotorAngle + deltaDeg);
     tower.efficiency = computeTowerEfficiency(tower);
+    tower.windSpeedMs = computeTowerWindSpeed(tower);
     tower.pulse = Math.max(tower.pulse, 0.72);
     const pitch = 360 + tower.efficiency * 340;
     playChime(pitch, 0.1, 0.038);
@@ -1252,6 +1326,7 @@
 
     for (const tower of anemometerTowers) {
       tower.efficiency = computeTowerEfficiency(tower);
+      tower.windSpeedMs = computeTowerWindSpeed(tower);
       const effectiveSpin = 0.28 + 0.72 * tower.efficiency;
       tower.angle += tower.spinSpeed * tower.power * effectiveSpin * CONFIG.windSpeed * dt;
       if (tower.pulse > 0) {
