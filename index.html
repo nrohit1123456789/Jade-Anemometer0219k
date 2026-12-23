@@ -27,6 +27,9 @@
             <button type="button" class="icon-btn" id="btn-hud-sound" aria-label="Toggle sound" aria-pressed="true">
               <span class="btn-icon" aria-hidden="true">♪</span>
             </button>
+            <button type="button" class="icon-btn" id="btn-pause" aria-label="Pause game">
+              Pause
+            </button>
             <button type="button" class="icon-btn" id="btn-back-menu" aria-label="Return to main menu">
               Menu
             </button>
@@ -97,6 +100,74 @@
             <footer class="modal-footer">
               <button type="button" class="menu-btn" data-close-modal="levels-modal">Back</button>
             </footer>
+          </div>
+        </section>
+
+        <!-- Paused Panel -->
+        <section class="modal-backdrop is-hidden" id="paused-modal" role="dialog" aria-modal="true" aria-labelledby="paused-title">
+          <div class="modal-card modal-card--compact">
+            <header class="modal-header">
+              <h2 id="paused-title" class="modal-title">Paused</h2>
+            </header>
+            <div class="modal-body modal-body--center">
+              <p class="modal-intro">The imperial winds are held still.</p>
+              <div class="modal-actions-stack">
+                <button type="button" class="menu-btn menu-btn--primary" id="btn-resume">Resume</button>
+                <button type="button" class="menu-btn" id="btn-pause-restart">Restart Level</button>
+                <button type="button" class="menu-btn" id="btn-pause-menu">Main Menu</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Level Completed Panel -->
+        <section class="modal-backdrop is-hidden" id="level-complete-modal" role="dialog" aria-modal="true" aria-labelledby="level-complete-title">
+          <div class="modal-card modal-card--compact">
+            <header class="modal-header">
+              <h2 id="level-complete-title" class="modal-title">Level Completed</h2>
+            </header>
+            <div class="modal-body modal-body--center">
+              <p class="modal-intro" id="level-complete-msg">Terrace reading calibrated successfully.</p>
+              <div class="modal-actions-stack">
+                <button type="button" class="menu-btn menu-btn--primary" id="btn-next-level">Next Level</button>
+                <button type="button" class="menu-btn" id="btn-replay-level">Replay Level</button>
+                <button type="button" class="menu-btn" id="btn-complete-menu">Main Menu</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Game Over Panel -->
+        <section class="modal-backdrop is-hidden" id="game-over-modal" role="dialog" aria-modal="true" aria-labelledby="game-over-title">
+          <div class="modal-card modal-card--compact">
+            <header class="modal-header">
+              <h2 id="game-over-title" class="modal-title modal-title--alert">Game Over</h2>
+            </header>
+            <div class="modal-body modal-body--center">
+              <p class="modal-intro" id="game-over-msg">The anemometer fell out of alignment with the wind.</p>
+              <div class="modal-actions-stack">
+                <button type="button" class="menu-btn menu-btn--primary" id="btn-retry-level">Retry Level</button>
+                <button type="button" class="menu-btn" id="btn-gameover-levels">Level Selection</button>
+                <button type="button" class="menu-btn" id="btn-gameover-menu">Main Menu</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Victory Panel -->
+        <section class="modal-backdrop is-hidden" id="victory-modal" role="dialog" aria-modal="true" aria-labelledby="victory-title">
+          <div class="modal-card modal-card--compact">
+            <header class="modal-header">
+              <h2 id="victory-title" class="modal-title modal-title--victory">Victory!</h2>
+            </header>
+            <div class="modal-body modal-body--center">
+              <p class="modal-intro">All imperial terrace anemometers are harmonized with the mountain winds.</p>
+              <div class="modal-actions-stack">
+                <button type="button" class="menu-btn menu-btn--primary" id="btn-play-again">Play Again</button>
+                <button type="button" class="menu-btn" id="btn-victory-levels">Level Selection</button>
+                <button type="button" class="menu-btn" id="btn-victory-menu">Main Menu</button>
+              </div>
+            </div>
           </div>
         </section>
       </div>

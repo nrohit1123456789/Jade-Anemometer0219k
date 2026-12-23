@@ -70,8 +70,19 @@
   ];
 
   /* --------------------------------------------------------------------------
-   * Levels & Menu Configuration
+   * Levels & Game States
    * -------------------------------------------------------------------------- */
+  const GAME_STATES = Object.freeze({
+    MENU: 'menu',
+    INSTRUCTIONS: 'instructions',
+    LEVEL_SELECT: 'level_select',
+    PLAYING: 'playing',
+    PAUSED: 'paused',
+    LEVEL_COMPLETED: 'level_completed',
+    GAME_OVER: 'game_over',
+    VICTORY: 'victory',
+  });
+
   const LEVELS = [
     { id: 1, name: 'Dawn Courtyard', windLabel: 'Gentle · E', windSpeed: 0.9 },
     { id: 2, name: 'Jade Bridge', windLabel: 'Breeze · E', windSpeed: 1.15 },
@@ -87,6 +98,7 @@
     time: 0,
     lastTimestamp: 0,
     rafId: null,
+    gameState: GAME_STATES.MENU,
     soundEnabled: true,
     selectedLevel: LEVELS[0],
     audioCtx: null,
@@ -122,13 +134,19 @@
   }
 
   /* --------------------------------------------------------------------------
-   * Main Menu & Modal Interactions
+   * Centralized State Management & UI Transitions
    * -------------------------------------------------------------------------- */
   function setupMenu() {
-    const mainMenu = document.getElementById('main-menu');
+    const panels = {
+      [GAME_STATES.MENU]: document.getElementById('main-menu'),
+      [GAME_STATES.INSTRUCTIONS]: document.getElementById('instructions-modal'),
+      [GAME_STATES.LEVEL_SELECT]: document.getElementById('levels-modal'),
+      [GAME_STATES.PAUSED]: document.getElementById('paused-modal'),
+      [GAME_STATES.LEVEL_COMPLETED]: document.getElementById('level-complete-modal'),
+      [GAME_STATES.GAME_OVER]: document.getElementById('game-over-modal'),
+      [GAME_STATES.VICTORY]: document.getElementById('victory-modal'),
+    };
     const gameHud = document.getElementById('game-hud');
-    const instructionsModal = document.getElementById('instructions-modal');
-    const levelsModal = document.getElementById('levels-modal');
     const levelGrid = document.getElementById('level-grid');
 
     const btnPlay = document.getElementById('btn-play');
@@ -137,11 +155,30 @@
     const btnSound = document.getElementById('btn-sound');
     const btnSoundLabel = document.getElementById('btn-sound-label');
     const btnHudSound = document.getElementById('btn-hud-sound');
+    const btnPause = document.getElementById('btn-pause');
     const btnBackMenu = document.getElementById('btn-back-menu');
+
+    const btnResume = document.getElementById('btn-resume');
+    const btnPauseRestart = document.getElementById('btn-pause-restart');
+    const btnPauseMenu = document.getElementById('btn-pause-menu');
+
+    const btnNextLevel = document.getElementById('btn-next-level');
+    const btnReplayLevel = document.getElementById('btn-replay-level');
+    const btnCompleteMenu = document.getElementById('btn-complete-menu');
+
+    const btnRetryLevel = document.getElementById('btn-retry-level');
+    const btnGameoverLevels = document.getElementById('btn-gameover-levels');
+    const btnGameoverMenu = document.getElementById('btn-gameover-menu');
+
+    const btnPlayAgain = document.getElementById('btn-play-again');
+    const btnVictoryLevels = document.getElementById('btn-victory-levels');
+    const btnVictoryMenu = document.getElementById('btn-victory-menu');
 
     const hudLevelCode = document.getElementById('hud-level-code');
     const hudLevelName = document.getElementById('hud-level-name');
     const hudWindLabel = document.getElementById('hud-wind-label');
+    const levelCompleteMsg = document.getElementById('level-complete-msg');
+    const gameOverMsg = document.getElementById('game-over-msg');
 
     function updateSoundUI() {
       const pressed = String(state.soundEnabled);
@@ -164,30 +201,82 @@
       }
     }
 
+    function setState(nextState, payload = {}) {
+      if (!Object.values(GAME_STATES).includes(nextState)) return;
+      state.gameState = nextState;
+
+      // Hide all overlay panels first
+      Object.values(panels).forEach((el) => el?.classList.add('is-hidden'));
+
+      // Show HUD during active/post-level gameplay states
+      const showHud = [
+        GAME_STATES.PLAYING,
+        GAME_STATES.PAUSED,
+        GAME_STATES.LEVEL_COMPLETED,
+        GAME_STATES.GAME_OVER,
+        GAME_STATES.VICTORY,
+      ].includes(nextState);
+      gameHud?.classList.toggle('is-hidden', !showHud);
+
+      // Show the panel for the current state
+      if (panels[nextState]) {
+        panels[nextState].classList.remove('is-hidden');
+      }
+
+      if (nextState === GAME_STATES.LEVEL_COMPLETED && levelCompleteMsg) {
+        levelCompleteMsg.textContent = payload.message
+          || `Level ${state.selectedLevel.id}: ${state.selectedLevel.name} complete!`;
+      }
+      if (nextState === GAME_STATES.GAME_OVER && gameOverMsg && payload.message) {
+        gameOverMsg.textContent = payload.message;
+      }
+    }
+
     function startLevel(level) {
       applyLevel(level);
       playChime(659.25, 0.22, 0.055);
-      levelsModal?.classList.add('is-hidden');
-      instructionsModal?.classList.add('is-hidden');
-      mainMenu?.classList.add('is-hidden');
-      gameHud?.classList.remove('is-hidden');
+      setState(GAME_STATES.PLAYING);
     }
 
-    function returnToMenu() {
-      playChime(440, 0.14, 0.04);
-      gameHud?.classList.add('is-hidden');
-      mainMenu?.classList.remove('is-hidden');
+    function togglePause() {
+      if (state.gameState === GAME_STATES.PLAYING) {
+        playChime(440, 0.12, 0.04);
+        setState(GAME_STATES.PAUSED);
+      } else if (state.gameState === GAME_STATES.PAUSED) {
+        playChime(587.33, 0.14, 0.04);
+        setState(GAME_STATES.PLAYING);
+      }
     }
 
-    function openModal(modalEl) {
-      playChime(587.33, 0.14, 0.04);
-      modalEl?.classList.remove('is-hidden');
+    function goToNextLevel() {
+      const idx = LEVELS.findIndex((lvl) => lvl.id === state.selectedLevel.id);
+      if (idx >= 0 && idx < LEVELS.length - 1) {
+        startLevel(LEVELS[idx + 1]);
+      } else {
+        playChime(783.99, 0.28, 0.06);
+        setState(GAME_STATES.VICTORY);
+      }
     }
 
-    function closeModal(modalEl) {
-      playChime(392, 0.12, 0.035);
-      modalEl?.classList.add('is-hidden');
-    }
+    // Expose a minimal API for future gameplay triggers without reloading
+    window.JadeGameState = {
+      STATES: GAME_STATES,
+      getState: () => state.gameState,
+      setState,
+      startLevel,
+      completeLevel: (message) => {
+        playChime(783.99, 0.24, 0.055);
+        setState(GAME_STATES.LEVEL_COMPLETED, { message });
+      },
+      triggerGameOver: (message) => {
+        playChime(293.66, 0.28, 0.055);
+        setState(GAME_STATES.GAME_OVER, { message });
+      },
+      triggerVictory: () => {
+        playChime(880, 0.32, 0.06);
+        setState(GAME_STATES.VICTORY);
+      },
+    };
 
     // Build level cards
     if (levelGrid) {
@@ -211,11 +300,63 @@
       }
     }
 
+    // Main menu buttons
     btnPlay?.addEventListener('click', () => startLevel(state.selectedLevel));
-    btnLevels?.addEventListener('click', () => openModal(levelsModal));
-    btnInstructions?.addEventListener('click', () => openModal(instructionsModal));
-    btnBackMenu?.addEventListener('click', returnToMenu);
+    btnLevels?.addEventListener('click', () => {
+      playChime(587.33, 0.14, 0.04);
+      setState(GAME_STATES.LEVEL_SELECT);
+    });
+    btnInstructions?.addEventListener('click', () => {
+      playChime(587.33, 0.14, 0.04);
+      setState(GAME_STATES.INSTRUCTIONS);
+    });
 
+    // HUD buttons
+    btnPause?.addEventListener('click', togglePause);
+    btnBackMenu?.addEventListener('click', () => {
+      playChime(440, 0.14, 0.04);
+      setState(GAME_STATES.MENU);
+    });
+
+    // Paused buttons
+    btnResume?.addEventListener('click', togglePause);
+    btnPauseRestart?.addEventListener('click', () => startLevel(state.selectedLevel));
+    btnPauseMenu?.addEventListener('click', () => {
+      playChime(440, 0.14, 0.04);
+      setState(GAME_STATES.MENU);
+    });
+
+    // Level Completed buttons
+    btnNextLevel?.addEventListener('click', goToNextLevel);
+    btnReplayLevel?.addEventListener('click', () => startLevel(state.selectedLevel));
+    btnCompleteMenu?.addEventListener('click', () => {
+      playChime(440, 0.14, 0.04);
+      setState(GAME_STATES.MENU);
+    });
+
+    // Game Over buttons
+    btnRetryLevel?.addEventListener('click', () => startLevel(state.selectedLevel));
+    btnGameoverLevels?.addEventListener('click', () => {
+      playChime(587.33, 0.14, 0.04);
+      setState(GAME_STATES.LEVEL_SELECT);
+    });
+    btnGameoverMenu?.addEventListener('click', () => {
+      playChime(440, 0.14, 0.04);
+      setState(GAME_STATES.MENU);
+    });
+
+    // Victory buttons
+    btnPlayAgain?.addEventListener('click', () => startLevel(LEVELS[0]));
+    btnVictoryLevels?.addEventListener('click', () => {
+      playChime(587.33, 0.14, 0.04);
+      setState(GAME_STATES.LEVEL_SELECT);
+    });
+    btnVictoryMenu?.addEventListener('click', () => {
+      playChime(440, 0.14, 0.04);
+      setState(GAME_STATES.MENU);
+    });
+
+    // Sound toggles
     const toggleSound = () => {
       state.soundEnabled = !state.soundEnabled;
       updateSoundUI();
@@ -224,29 +365,42 @@
     btnSound?.addEventListener('click', toggleSound);
     btnHudSound?.addEventListener('click', toggleSound);
 
+    // Close buttons on Instructions & Level Select return to Menu
     document.querySelectorAll('[data-close-modal]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const target = document.getElementById(btn.getAttribute('data-close-modal'));
-        closeModal(target);
+        playChime(392, 0.12, 0.035);
+        setState(GAME_STATES.MENU);
       });
     });
 
-    // Close modals when clicking the backdrop or pressing Escape
-    [instructionsModal, levelsModal].forEach((modal) => {
+    // Backdrop click closes Instructions / Level Select
+    [panels[GAME_STATES.INSTRUCTIONS], panels[GAME_STATES.LEVEL_SELECT]].forEach((modal) => {
       modal?.addEventListener('click', (event) => {
-        if (event.target === modal) closeModal(modal);
+        if (event.target === modal) {
+          playChime(392, 0.12, 0.035);
+          setState(GAME_STATES.MENU);
+        }
       });
     });
 
+    // Keyboard shortcuts (Escape / P to pause or close modals)
     window.addEventListener('keydown', (event) => {
       if (event.key === 'Escape') {
-        if (!instructionsModal?.classList.contains('is-hidden')) closeModal(instructionsModal);
-        if (!levelsModal?.classList.contains('is-hidden')) closeModal(levelsModal);
+        if (state.gameState === GAME_STATES.INSTRUCTIONS || state.gameState === GAME_STATES.LEVEL_SELECT) {
+          playChime(392, 0.12, 0.035);
+          setState(GAME_STATES.MENU);
+        } else if (state.gameState === GAME_STATES.PLAYING || state.gameState === GAME_STATES.PAUSED) {
+          togglePause();
+        }
+      } else if ((event.key === 'p' || event.key === 'P')
+        && (state.gameState === GAME_STATES.PLAYING || state.gameState === GAME_STATES.PAUSED)) {
+        togglePause();
       }
     });
 
     updateSoundUI();
     applyLevel(state.selectedLevel);
+    setState(GAME_STATES.MENU);
   }
 
   /* --------------------------------------------------------------------------
@@ -744,6 +898,7 @@
    * Core Loop (Update & Render)
    * -------------------------------------------------------------------------- */
   function update(dt) {
+    if (state.gameState === GAME_STATES.PAUSED) return;
     state.time += dt;
 
     for (const cloud of clouds) {

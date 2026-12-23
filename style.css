@@ -353,6 +353,30 @@ body {
   width: min(100%, 580px);
 }
 
+.modal-card--compact {
+  width: min(100%, 360px);
+}
+
+.modal-body--center {
+  text-align: center;
+}
+
+.modal-actions-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin-top: 14px;
+}
+
+.modal-title--alert {
+  color: #f09c8a;
+}
+
+.modal-title--victory {
+  color: #6ef0c2;
+  text-shadow: 0 0 14px rgba(110, 240, 194, 0.4);
+}
+
 .modal-header {
   display: flex;
   align-items: center;
