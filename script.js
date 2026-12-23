@@ -462,14 +462,17 @@
       setState,
       startLevel,
       completeLevel: (message) => {
+        if (state.gameState !== GAME_STATES.PLAYING) return;
         playChime(783.99, 0.24, 0.055);
         setState(GAME_STATES.LEVEL_COMPLETED, { message });
       },
       triggerGameOver: (message) => {
+        if (state.gameState !== GAME_STATES.PLAYING) return;
         playChime(293.66, 0.28, 0.055);
         setState(GAME_STATES.GAME_OVER, { message });
       },
       triggerVictory: () => {
+        if (state.gameState === GAME_STATES.VICTORY) return;
         playChime(880, 0.32, 0.06);
         setState(GAME_STATES.VICTORY);
       },
@@ -1406,18 +1409,28 @@
   }
 
   function hitTestTower(lx, ly) {
+    if (!Number.isFinite(lx) || !Number.isFinite(ly)) return -1;
+    let bestIndex = -1;
+    let bestDistSq = Infinity;
     for (let i = 0; i < anemometerTowers.length; i++) {
       const t = anemometerTowers[i];
       const halfW = 46 * t.scale;
       const topY = t.y - (t.height + 52) * t.scale;
       if (lx >= t.x - halfW && lx <= t.x + halfW && ly >= topY && ly <= t.y + 8) {
-        return i;
+        const dx = lx - t.x;
+        const dy = ly - (t.y - t.height * 0.5 * t.scale);
+        const distSq = dx * dx + dy * dy;
+        if (distSq < bestDistSq) {
+          bestDistSq = distSq;
+          bestIndex = i;
+        }
       }
     }
-    return -1;
+    return bestIndex;
   }
 
   function selectTower(index, playFeedback = true) {
+    if (state.gameState !== GAME_STATES.PLAYING || anemometerTowers.length === 0) return;
     const clamped = ((index % anemometerTowers.length) + anemometerTowers.length) % anemometerTowers.length;
     state.selectedTowerIndex = clamped;
     const tower = anemometerTowers[clamped];
@@ -1432,8 +1445,9 @@
   }
 
   function rotateSelectedTower(deltaDeg) {
+    if (state.gameState !== GAME_STATES.PLAYING) return;
     const tower = anemometerTowers[state.selectedTowerIndex];
-    if (!tower) return;
+    if (!tower || !Number.isFinite(deltaDeg)) return;
     tower.rotorAngle = normalizeAngle(tower.rotorAngle + deltaDeg);
     tower.efficiency = computeTowerEfficiency(tower);
     tower.windSpeedMs = computeTowerWindSpeed(tower);
