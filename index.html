@@ -13,7 +13,19 @@
         Your browser does not support the HTML5 canvas element.
       </canvas>
       <div id="ui-overlay" aria-live="polite">
-        <!-- Future HUD / UI elements will be mounted here -->
+        <header class="hud-top">
+          <div class="title-plaque">
+            <span class="title-code">G1415</span>
+            <h1 class="title-main">Jade Anemometer</h1>
+          </div>
+          <div class="wind-badge" aria-label="Wind indicator">
+            <span class="wind-dot" aria-hidden="true"></span>
+            <span class="wind-label">Breeze · E</span>
+          </div>
+        </header>
+        <footer class="hud-bottom">
+          <p class="subtitle-hint">Imperial Terrace Garden</p>
+        </footer>
       </div>
     </div>
   </main>
