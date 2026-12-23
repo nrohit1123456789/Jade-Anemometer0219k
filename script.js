@@ -127,8 +127,14 @@
     const avgMs = sum / anemometerTowers.length;
     let balancedCount = 0;
     for (const t of anemometerTowers) {
+      const wasBalanced = Boolean(t.isBalanced);
       t.isBalanced = Math.abs(t.windSpeedMs - avgMs) <= CONFIG.balanceToleranceMs;
-      if (t.isBalanced) balancedCount++;
+      if (t.isBalanced) {
+        balancedCount++;
+        if (!wasBalanced && state.gameState === GAME_STATES.PLAYING) {
+          playBalancedSfx();
+        }
+      }
     }
     return {
       avgMs,
@@ -324,6 +330,57 @@
     gain.connect(state.audioCtx.destination);
     osc.start(now);
     osc.stop(now + duration);
+  }
+
+  /* --------------------------------------------------------------------------
+   * Ambient Pentatonic Background Music (Web Audio API, no external files)
+   * -------------------------------------------------------------------------- */
+  const PENTATONIC_NOTES = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25];
+  let musicTimerId = null;
+  let musicStep = 0;
+
+  function playAmbientNote() {
+    if (!state.soundEnabled || state.gameState === GAME_STATES.PAUSED) return;
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return;
+    if (!state.audioCtx) state.audioCtx = new AudioContextClass();
+    if (state.audioCtx.state === 'suspended') return;
+
+    const freq = PENTATONIC_NOTES[(musicStep * 2 + (musicStep % 3)) % PENTATONIC_NOTES.length];
+    musicStep++;
+    const now = state.audioCtx.currentTime;
+    const osc = state.audioCtx.createOscillator();
+    const gain = state.audioCtx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, now);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.016, now + 0.18);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.6);
+
+    osc.connect(gain);
+    gain.connect(state.audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 1.65);
+  }
+
+  function startBackgroundMusic() {
+    if (musicTimerId !== null) return;
+    musicTimerId = window.setInterval(playAmbientNote, 1800);
+  }
+
+  function stopBackgroundMusic() {
+    if (musicTimerId === null) return;
+    window.clearInterval(musicTimerId);
+    musicTimerId = null;
+  }
+
+  function playCrackSfx() {
+    playChime(135, 0.09, 0.032);
+  }
+
+  function playBalancedSfx() {
+    playChime(659.25, 0.16, 0.045);
+    window.setTimeout(() => playChime(880, 0.2, 0.04), 90);
   }
 
   /* --------------------------------------------------------------------------
@@ -577,10 +634,24 @@
     const toggleSound = () => {
       state.soundEnabled = !state.soundEnabled;
       updateSoundUI();
-      if (state.soundEnabled) playChime(783.99, 0.16, 0.045);
+      if (state.soundEnabled) {
+        startBackgroundMusic();
+        playChime(783.99, 0.16, 0.045);
+      } else {
+        stopBackgroundMusic();
+      }
     };
     btnSound?.addEventListener('click', toggleSound);
     btnHudSound?.addEventListener('click', toggleSound);
+
+    // Start ambient music after the first user interaction (browser autoplay policy)
+    const unlockAudio = () => {
+      if (state.soundEnabled) startBackgroundMusic();
+      window.removeEventListener('pointerdown', unlockAudio);
+      window.removeEventListener('keydown', unlockAudio);
+    };
+    window.addEventListener('pointerdown', unlockAudio, { once: true });
+    window.addEventListener('keydown', unlockAudio, { once: true });
 
     // Close buttons on Instructions & Level Select return to Menu
     document.querySelectorAll('[data-close-modal]').forEach((btn) => {
@@ -1705,7 +1776,12 @@
       for (const tower of anemometerTowers) {
         // Balanced towers crack much more slowly than unbalanced ones
         const crackRate = tower.isBalanced ? baseRate * 0.2 : baseRate;
-        tower.crackProgress = Math.min(1, (tower.crackProgress || 0) + crackRate * dt);
+        const prev = tower.crackProgress || 0;
+        tower.crackProgress = Math.min(1, prev + crackRate * dt);
+        if ((prev < 0.33 && tower.crackProgress >= 0.33)
+          || (prev < 0.66 && tower.crackProgress >= 0.66)) {
+          playCrackSfx();
+        }
         if (tower.crackProgress >= 1) {
           window.JadeGameState?.triggerGameOver(
             `Tower ${tower.label}'s stone counterweight cracked and broke!`
