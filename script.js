@@ -89,6 +89,7 @@
       rotorAngle,
       targetAngle,
       efficiency: 0,
+      crackProgress: 0, // 0..1 cracking stone counterweight integrity
       angle: phase,
       pulse: 0,
     };
@@ -1207,6 +1208,92 @@
     ctx.restore();
   }
 
+  function drawCrackingCounterweight(tower) {
+    if (!state.selectedLevel?.counterweightsEnabled) return;
+    if (state.gameState === GAME_STATES.MENU
+      || state.gameState === GAME_STATES.INSTRUCTIONS
+      || state.gameState === GAME_STATES.LEVEL_SELECT) {
+      return;
+    }
+
+    const progress = Math.max(0, Math.min(1, tower.crackProgress || 0));
+    const isCritical = progress >= 0.66;
+    const isWarning = progress >= 0.33 && !isCritical;
+    const shakeX = isCritical ? Math.sin(state.time * 36 + tower.id) * 1.6 : 0;
+
+    const cx = tower.x + 34 * tower.scale + shakeX;
+    const cy = tower.y - 12;
+    const bw = 20;
+    const bh = 22;
+
+    ctx.save();
+    // Iron chain attaching counterweight to plinth
+    ctx.strokeStyle = 'rgba(195, 190, 175, 0.55)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(tower.x + 18 * tower.scale, tower.y - 26);
+    ctx.lineTo(cx, cy - bh);
+    ctx.stroke();
+
+    // Stone block body (darkens slightly as it cracks)
+    ctx.fillStyle = isCritical ? '#4b3f3d' : isWarning ? '#525b56' : '#5e6f68';
+    ctx.strokeStyle = isCritical
+      ? 'rgba(240, 120, 96, 0.92)'
+      : isWarning
+        ? 'rgba(230, 198, 124, 0.78)'
+        : 'rgba(155, 180, 170, 0.45)';
+    ctx.lineWidth = isCritical ? 1.8 : 1.2;
+    ctx.beginPath();
+    ctx.roundRect(cx - bw / 2, cy - bh, bw, bh, 3);
+    ctx.fill();
+    ctx.stroke();
+
+    // Stage 1 cracks
+    if (progress >= 0.25) {
+      ctx.strokeStyle = isCritical ? '#ff8b6b' : '#182421';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(cx - 4, cy - bh);
+      ctx.lineTo(cx - 1, cy - bh + 8);
+      ctx.lineTo(cx + 3, cy - bh + 13);
+      ctx.stroke();
+    }
+
+    // Stage 2 deep branching cracks
+    if (progress >= 0.55) {
+      ctx.strokeStyle = isCritical ? '#ffb088' : '#141d1b';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(cx + 5, cy - bh + 2);
+      ctx.lineTo(cx + 1, cy - bh + 11);
+      ctx.lineTo(cx - 6, cy - 3);
+      ctx.stroke();
+    }
+
+    // Integrity bar beneath counterweight
+    const barW = 24;
+    const barX = cx - barW / 2;
+    const barY = cy + 3;
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+    ctx.fillRect(barX, barY, barW, 3);
+    ctx.fillStyle = isCritical ? '#f07860' : isWarning ? '#e6c67c' : '#4cd4a9';
+    ctx.fillRect(barX, barY, barW * (1 - progress), 3);
+
+    // Pulsing warning icon when warning/critical
+    if (isWarning || isCritical) {
+      const pulse = 0.65 + Math.sin(state.time * (isCritical ? 10 : 5)) * 0.35;
+      ctx.fillStyle = isCritical
+        ? `rgba(255, 118, 92, ${pulse})`
+        : `rgba(230, 198, 124, ${pulse})`;
+      ctx.font = '700 11px system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('!', cx, cy - bh - 9);
+    }
+
+    ctx.restore();
+  }
+
   function drawTerraceEnvironment() {
     // Upper central imperial terrace
     drawStonePlatform(330, 340, 300, 90, true);
@@ -1242,9 +1329,10 @@
       ctx.restore();
     }
 
-    // Anemometer towers
+    // Anemometer towers & cracking stone counterweights (Level 2+)
     for (let i = 0; i < anemometerTowers.length; i++) {
       drawAnemometerTower(anemometerTowers[i], i);
+      drawCrackingCounterweight(anemometerTowers[i]);
     }
 
     // Separate live wind-speed gauge for every tower during active play
@@ -1582,6 +1670,21 @@
       }
 
       updateHudTelemetry();
+    }
+
+    // Update cracking stone counterweights on levels where enabled (e.g. Level 2+)
+    if (state.gameState === GAME_STATES.PLAYING && state.selectedLevel?.counterweightsEnabled) {
+      for (const tower of anemometerTowers) {
+        // Balanced towers crack much more slowly than unbalanced ones
+        const crackRate = tower.isBalanced ? 0.004 : 0.018;
+        tower.crackProgress = Math.min(1, (tower.crackProgress || 0) + crackRate * dt);
+        if (tower.crackProgress >= 1) {
+          window.JadeGameState?.triggerGameOver(
+            `Tower ${tower.label}'s stone counterweight cracked and broke!`
+          );
+          break;
+        }
+      }
     }
 
     updateTutorialUI();
