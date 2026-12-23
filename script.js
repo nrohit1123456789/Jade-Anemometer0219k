@@ -239,8 +239,40 @@
     hoveredTowerIndex: -1,
     balanceHoldTimer: 0,
     levelAvgMs: 0,
+    tutorialStep: 0, // 0: select, 1: rotate, 2: equalize, 3: done
+    tutorialDismissed: false,
+    celebrationParticles: [],
+    celebrationRings: [],
     audioCtx: null,
   };
+
+  const TUTORIAL_STEPS = [
+    { label: 'Step 1 of 3 · Select', text: 'Click Tower II (or press 2 / →) to select it.' },
+    { label: 'Step 2 of 3 · Rotate', text: 'Rotate its rotor with ↑/↓, W/S, scroll wheel, or clicking it again.' },
+    { label: 'Step 3 of 3 · Equalize', text: 'Match both wind-speed gauges until they glow BALANCED!' },
+  ];
+
+  function spawnSuccessAnimation() {
+    state.celebrationParticles = [];
+    state.celebrationRings = [];
+    for (const t of anemometerTowers) {
+      const hubY = t.y - (t.height + 8) * t.scale;
+      state.celebrationRings.push({ x: t.x, y: hubY, r: 12, alpha: 1.0 });
+      for (let i = 0; i < 18; i++) {
+        const angle = (Math.PI * 2 * i) / 18 + Math.random() * 0.2;
+        const speed = 75 + Math.random() * 115;
+        state.celebrationParticles.push({
+          x: t.x,
+          y: hubY,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 35,
+          size: 3 + Math.random() * 3.5,
+          life: 1.0,
+          color: i % 2 === 0 ? '#6ef0c2' : '#ffe092',
+        });
+      }
+    }
+  }
 
   function formatTimer(totalSeconds) {
     const secs = Math.max(0, Math.floor(totalSeconds));
@@ -304,6 +336,7 @@
     const btnHudSound = document.getElementById('btn-hud-sound');
     const btnPause = document.getElementById('btn-pause');
     const btnBackMenu = document.getElementById('btn-back-menu');
+    const btnTutorialSkip = document.getElementById('btn-tutorial-skip');
 
     const btnResume = document.getElementById('btn-resume');
     const btnPauseRestart = document.getElementById('btn-pause-restart');
@@ -342,6 +375,10 @@
       state.hoveredTowerIndex = -1;
       state.balanceHoldTimer = 0;
       state.levelElapsedSeconds = 0;
+      state.tutorialStep = 0;
+      state.tutorialDismissed = false;
+      state.celebrationParticles = [];
+      state.celebrationRings = [];
       const { avgMs } = evaluateBalance();
       state.levelAvgMs = avgMs;
 
@@ -473,6 +510,10 @@
     btnBackMenu?.addEventListener('click', () => {
       playChime(440, 0.14, 0.04);
       setState(GAME_STATES.MENU);
+    });
+    btnTutorialSkip?.addEventListener('click', () => {
+      state.tutorialDismissed = true;
+      updateTutorialUI();
     });
 
     // Paused buttons
@@ -1271,6 +1312,10 @@
       tower.pulse = Math.max(tower.pulse, 0.55);
       playChime(440 + clamped * 110, 0.12, 0.04);
     }
+    if (state.selectedLevel?.id === 1 && state.tutorialStep === 0 && clamped === 1) {
+      state.tutorialStep = 1;
+      updateTutorialUI();
+    }
   }
 
   function rotateSelectedTower(deltaDeg) {
@@ -1282,6 +1327,10 @@
     tower.pulse = Math.max(tower.pulse, 0.72);
     const pitch = 360 + tower.efficiency * 340;
     playChime(pitch, 0.1, 0.038);
+    if (state.selectedLevel?.id === 1 && state.tutorialStep < 2) {
+      state.tutorialStep = 2;
+      updateTutorialUI();
+    }
   }
 
   function adjustTowerPower(delta) {
@@ -1400,7 +1449,35 @@
     objective: null,
     objectiveText: null,
     towerReadouts: null,
+    tutorialBanner: null,
+    tutorialStepLabel: null,
+    tutorialText: null,
+    tutorialDots: null,
   };
+
+  function updateTutorialUI() {
+    if (!hudRefs.tutorialBanner) {
+      hudRefs.tutorialBanner = document.getElementById('tutorial-banner');
+      hudRefs.tutorialStepLabel = document.getElementById('tutorial-step-label');
+      hudRefs.tutorialText = document.getElementById('tutorial-text');
+      hudRefs.tutorialDots = Array.from(document.querySelectorAll('.tutorial-dot'));
+    }
+    const show = state.gameState === GAME_STATES.PLAYING
+      && state.selectedLevel?.id === 1
+      && !state.tutorialDismissed
+      && state.tutorialStep < TUTORIAL_STEPS.length;
+
+    hudRefs.tutorialBanner?.classList.toggle('is-hidden', !show);
+    if (!show) return;
+
+    const current = TUTORIAL_STEPS[state.tutorialStep];
+    if (hudRefs.tutorialStepLabel) hudRefs.tutorialStepLabel.textContent = current.label;
+    if (hudRefs.tutorialText) hudRefs.tutorialText.textContent = current.text;
+    hudRefs.tutorialDots?.forEach((dot, idx) => {
+      dot.classList.toggle('is-active', idx === state.tutorialStep);
+      dot.classList.toggle('is-done', idx < state.tutorialStep);
+    });
+  }
 
   function updateHudTelemetry() {
     if (!hudRefs.timer) {
@@ -1470,6 +1547,8 @@
         state.balanceHoldTimer += dt;
         if (state.balanceHoldTimer >= CONFIG.balanceHoldSeconds) {
           state.balanceHoldTimer = 0;
+          state.tutorialStep = TUTORIAL_STEPS.length;
+          spawnSuccessAnimation();
           window.JadeGameState?.completeLevel(
             `All gauges equalized at ${avgMs.toFixed(1)} m/s in ${formatTimer(state.levelElapsedSeconds)}!`
           );
@@ -1479,6 +1558,24 @@
       }
 
       updateHudTelemetry();
+    }
+
+    updateTutorialUI();
+
+    // Update celebratory success particles & rings
+    for (let i = state.celebrationParticles.length - 1; i >= 0; i--) {
+      const p = state.celebrationParticles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 120 * dt;
+      p.life -= dt * 0.9;
+      if (p.life <= 0) state.celebrationParticles.splice(i, 1);
+    }
+    for (let i = state.celebrationRings.length - 1; i >= 0; i--) {
+      const r = state.celebrationRings[i];
+      r.r += 140 * dt;
+      r.alpha -= dt * 1.1;
+      if (r.alpha <= 0) state.celebrationRings.splice(i, 1);
     }
 
     for (const cloud of clouds) {
@@ -1531,12 +1628,31 @@
     ctx.restore();
   }
 
+  function drawSuccessAnimation() {
+    ctx.save();
+    for (const r of state.celebrationRings) {
+      ctx.strokeStyle = `rgba(110, 240, 194, ${Math.max(0, r.alpha)})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    for (const p of state.celebrationParticles) {
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   function render() {
     drawBackground();
     drawWindRibbons();
     drawTerraceEnvironment();
     drawPetals();
-    drawIntroHintBanner();
+    drawSuccessAnimation();
   }
 
   function loop(timestamp) {

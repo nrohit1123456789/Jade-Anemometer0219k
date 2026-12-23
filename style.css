@@ -132,6 +132,80 @@ body {
   color: var(--text-primary);
 }
 
+/* Interactive Level 1 Tutorial Banner */
+.tutorial-banner {
+  position: absolute;
+  top: clamp(64px, 12%, 78px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(92%, 520px);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: clamp(7px, 1.2vw, 10px) clamp(12px, 1.8vw, 16px);
+  background: rgba(10, 28, 24, 0.88);
+  border: 1px solid rgba(230, 198, 124, 0.52);
+  border-radius: 10px;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
+  pointer-events: auto;
+  transition: opacity 0.28s ease, transform 0.28s ease, visibility 0.28s ease;
+}
+
+.tutorial-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.tutorial-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(238, 247, 243, 0.22);
+  transition: background-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.tutorial-dot.is-active {
+  background: var(--accent-gold);
+  box-shadow: 0 0 8px rgba(230, 198, 124, 0.85);
+  transform: scale(1.2);
+}
+
+.tutorial-dot.is-done {
+  background: var(--accent-jade);
+  box-shadow: 0 0 6px rgba(76, 212, 169, 0.7);
+}
+
+.tutorial-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.tutorial-step-label {
+  display: block;
+  font-size: clamp(9px, 1.05vw, 10px);
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--accent-gold);
+  margin-bottom: 1px;
+}
+
+.tutorial-text {
+  font-size: clamp(11px, 1.35vw, 13px);
+  line-height: 1.3;
+  color: var(--text-primary);
+}
+
+.tutorial-skip {
+  flex-shrink: 0;
+  padding: 5px 10px;
+  font-size: 10px;
+}
+
 /* Bottom Gameplay Telemetry Bar */
 .hud-bottom-bar {
   display: flex;

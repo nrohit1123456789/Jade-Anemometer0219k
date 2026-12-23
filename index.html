@@ -43,6 +43,22 @@
           </div>
         </header>
 
+        <!-- Interactive Tutorial Overlay (Level 1) -->
+        <aside class="tutorial-banner is-hidden" id="tutorial-banner" aria-live="polite" aria-label="Level 1 tutorial">
+          <div class="tutorial-steps" aria-hidden="true">
+            <span class="tutorial-dot" data-step="0"></span>
+            <span class="tutorial-dot" data-step="1"></span>
+            <span class="tutorial-dot" data-step="2"></span>
+          </div>
+          <div class="tutorial-content">
+            <strong class="tutorial-step-label" id="tutorial-step-label">Step 1 of 3</strong>
+            <p class="tutorial-text" id="tutorial-text">Click Tower II (or press 2 / →) to select it.</p>
+          </div>
+          <button type="button" class="icon-btn tutorial-skip" id="btn-tutorial-skip" aria-label="Dismiss tutorial">
+            Hide
+          </button>
+        </aside>
+
         <!-- Bottom Gameplay Telemetry Strip (Objective, Angles & Wind Gauges) -->
         <footer class="hud-bottom-bar is-hidden" id="game-hud-bottom" aria-label="Anemometer status">
           <div class="objective-pill" id="hud-objective">
