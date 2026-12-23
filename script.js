@@ -223,6 +223,7 @@
    * -------------------------------------------------------------------------- */
   const state = {
     time: 0,
+    levelElapsedSeconds: 0,
     lastTimestamp: 0,
     rafId: null,
     gameState: GAME_STATES.MENU,
@@ -234,6 +235,13 @@
     levelAvgMs: 0,
     audioCtx: null,
   };
+
+  function formatTimer(totalSeconds) {
+    const secs = Math.max(0, Math.floor(totalSeconds));
+    const m = String(Math.floor(secs / 60)).padStart(2, '0');
+    const s = String(secs % 60).padStart(2, '0');
+    return `${m}:${s}`;
+  }
 
   /* --------------------------------------------------------------------------
    * Web Audio UI Chimes (No external audio files required)
@@ -278,6 +286,7 @@
       [GAME_STATES.VICTORY]: document.getElementById('victory-modal'),
     };
     const gameHud = document.getElementById('game-hud');
+    const gameHudBottom = document.getElementById('game-hud-bottom');
     const levelGrid = document.getElementById('level-grid');
 
     const btnPlay = document.getElementById('btn-play');
@@ -285,6 +294,7 @@
     const btnInstructions = document.getElementById('btn-instructions');
     const btnSound = document.getElementById('btn-sound');
     const btnSoundLabel = document.getElementById('btn-sound-label');
+    const btnHudRestart = document.getElementById('btn-hud-restart');
     const btnHudSound = document.getElementById('btn-hud-sound');
     const btnPause = document.getElementById('btn-pause');
     const btnBackMenu = document.getElementById('btn-back-menu');
@@ -325,6 +335,7 @@
       state.selectedTowerIndex = 0;
       state.hoveredTowerIndex = -1;
       state.balanceHoldTimer = 0;
+      state.levelElapsedSeconds = 0;
       const { avgMs } = evaluateBalance();
       state.levelAvgMs = avgMs;
 
@@ -355,6 +366,7 @@
         GAME_STATES.VICTORY,
       ].includes(nextState);
       gameHud?.classList.toggle('is-hidden', !showHud);
+      gameHudBottom?.classList.toggle('is-hidden', !showHud);
 
       // Show the panel for the current state
       if (panels[nextState]) {
@@ -450,6 +462,7 @@
     });
 
     // HUD buttons
+    btnHudRestart?.addEventListener('click', () => startLevel(state.selectedLevel));
     btnPause?.addEventListener('click', togglePause);
     btnBackMenu?.addEventListener('click', () => {
       playChime(440, 0.14, 0.04);
@@ -1374,11 +1387,63 @@
   }
 
   /* --------------------------------------------------------------------------
+   * Dynamic HUD Sync
+   * -------------------------------------------------------------------------- */
+  const hudRefs = {
+    timer: null,
+    objective: null,
+    objectiveText: null,
+    towerReadouts: null,
+  };
+
+  function updateHudTelemetry() {
+    if (!hudRefs.timer) {
+      hudRefs.timer = document.getElementById('hud-timer');
+      hudRefs.objective = document.getElementById('hud-objective');
+      hudRefs.objectiveText = document.getElementById('hud-objective-text');
+      hudRefs.towerReadouts = document.getElementById('hud-tower-readouts');
+    }
+
+    if (hudRefs.timer) {
+      hudRefs.timer.textContent = formatTimer(state.levelElapsedSeconds);
+    }
+
+    const total = anemometerTowers.length;
+    let balancedCount = 0;
+    for (const t of anemometerTowers) {
+      if (t.isBalanced) balancedCount++;
+    }
+    const allBalanced = total > 0 && balancedCount === total;
+
+    if (hudRefs.objective && hudRefs.objectiveText) {
+      hudRefs.objective.classList.toggle('is-complete', allBalanced);
+      hudRefs.objectiveText.textContent = allBalanced
+        ? `Balanced! (${state.levelAvgMs.toFixed(1)} m/s)`
+        : `Equalize Gauges (${balancedCount}/${total})`;
+    }
+
+    if (hudRefs.towerReadouts) {
+      hudRefs.towerReadouts.innerHTML = anemometerTowers
+        .map((t, idx) => {
+          const classes = ['hud-tower-chip'];
+          if (t.isBalanced) classes.push('is-balanced');
+          if (idx === state.selectedTowerIndex) classes.push('is-selected');
+          const speed = (t.windSpeedMs ?? 0).toFixed(1);
+          return `<span class="${classes.join(' ')}"><strong>T${t.label}</strong> ${Math.round(t.rotorAngle)}° · ${speed} m/s</span>`;
+        })
+        .join('');
+    }
+  }
+
+  /* --------------------------------------------------------------------------
    * Core Loop (Update & Render)
    * -------------------------------------------------------------------------- */
   function update(dt) {
     if (state.gameState === GAME_STATES.PAUSED) return;
     state.time += dt;
+    if (state.gameState === GAME_STATES.PLAYING) {
+      state.levelElapsedSeconds += dt;
+    }
 
     for (const tower of anemometerTowers) {
       tower.efficiency = computeTowerEfficiency(tower);
@@ -1400,12 +1465,14 @@
         if (state.balanceHoldTimer >= CONFIG.balanceHoldSeconds) {
           state.balanceHoldTimer = 0;
           window.JadeGameState?.completeLevel(
-            `All gauges equalized at ${avgMs.toFixed(1)} m/s!`
+            `All gauges equalized at ${avgMs.toFixed(1)} m/s in ${formatTimer(state.levelElapsedSeconds)}!`
           );
         }
       } else {
         state.balanceHoldTimer = 0;
       }
+
+      updateHudTelemetry();
     }
 
     for (const cloud of clouds) {

@@ -16,14 +16,21 @@
         <!-- In-game HUD (shown after pressing Play or selecting a level) -->
         <header class="hud-top is-hidden" id="game-hud">
           <div class="title-plaque">
-            <span class="title-code" id="hud-level-code">Level 1</span>
+            <span class="title-code">Jade Anemometer · <span id="hud-level-code">Level 1</span></span>
             <h2 class="title-main" id="hud-level-name">Dawn Courtyard</h2>
           </div>
           <div class="hud-actions">
+            <div class="hud-stat" aria-label="Elapsed timer">
+              <span class="hud-stat-label">Time</span>
+              <span class="hud-stat-value" id="hud-timer">00:00</span>
+            </div>
             <div class="wind-badge" aria-label="Wind indicator">
               <span class="wind-dot" aria-hidden="true"></span>
               <span class="wind-label" id="hud-wind-label">Breeze · E</span>
             </div>
+            <button type="button" class="icon-btn" id="btn-hud-restart" aria-label="Restart level">
+              Restart
+            </button>
             <button type="button" class="icon-btn" id="btn-hud-sound" aria-label="Toggle sound" aria-pressed="true">
               <span class="btn-icon" aria-hidden="true">♪</span>
             </button>
@@ -35,6 +42,17 @@
             </button>
           </div>
         </header>
+
+        <!-- Bottom Gameplay Telemetry Strip (Objective, Angles & Wind Gauges) -->
+        <footer class="hud-bottom-bar is-hidden" id="game-hud-bottom" aria-label="Anemometer status">
+          <div class="objective-pill" id="hud-objective">
+            <span class="objective-dot" aria-hidden="true"></span>
+            <span id="hud-objective-text">Equalize Gauges (0/2)</span>
+          </div>
+          <div class="hud-tower-readouts" id="hud-tower-readouts">
+            <!-- Populated dynamically by script.js -->
+          </div>
+        </footer>
 
         <!-- Main Menu Screen -->
         <section class="menu-screen" id="main-menu" aria-label="Main Menu">

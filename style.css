@@ -100,7 +100,115 @@ body {
 .hud-actions {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.hud-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: clamp(5px, 0.8vw, 7px) clamp(9px, 1.3vw, 13px);
+  background: var(--plaque-bg);
+  border: 1px solid rgba(76, 212, 169, 0.34);
+  border-radius: 999px;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.hud-stat-label {
+  font-size: clamp(9px, 1vw, 10px);
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent-gold);
+}
+
+.hud-stat-value {
+  font-size: clamp(11px, 1.25vw, 13px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
+/* Bottom Gameplay Telemetry Bar */
+.hud-bottom-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
   gap: 8px;
+  pointer-events: none;
+  transition: opacity 0.32s ease, transform 0.32s ease, visibility 0.32s ease;
+}
+
+.objective-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: clamp(5px, 0.8vw, 7px) clamp(10px, 1.5vw, 14px);
+  background: var(--plaque-bg);
+  border: 1px solid rgba(230, 198, 124, 0.42);
+  border-radius: 999px;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  font-size: clamp(10px, 1.2vw, 12px);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: var(--text-primary);
+}
+
+.objective-pill.is-complete {
+  border-color: rgba(110, 240, 194, 0.88);
+  color: #b8ffe6;
+}
+
+.objective-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent-gold);
+  box-shadow: 0 0 8px rgba(230, 198, 124, 0.75);
+}
+
+.objective-pill.is-complete .objective-dot {
+  background: #6ef0c2;
+  box-shadow: 0 0 8px #6ef0c2;
+}
+
+.hud-tower-readouts {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.hud-tower-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: clamp(4px, 0.7vw, 6px) clamp(8px, 1.2vw, 12px);
+  background: var(--plaque-bg);
+  border: 1px solid rgba(240, 156, 138, 0.42);
+  border-radius: 8px;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  font-size: clamp(10px, 1.15vw, 12px);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
+.hud-tower-chip.is-balanced {
+  border-color: rgba(110, 240, 194, 0.78);
+}
+
+.hud-tower-chip.is-selected {
+  box-shadow: 0 0 0 1px rgba(230, 198, 124, 0.72) inset;
+}
+
+.hud-tower-chip strong {
+  color: var(--accent-gold);
 }
 
 .title-plaque {
