@@ -69,6 +69,8 @@
     power = 1.0,
     targetPower = 1.0,
     cupCount = 3,
+    rotorAngle = 0,
+    targetAngle = 90,
   }) {
     return {
       id,
@@ -82,9 +84,22 @@
       power,
       targetPower,
       cupCount,
+      rotorAngle,
+      targetAngle,
+      efficiency: 0,
       angle: phase,
       pulse: 0,
     };
+  }
+
+  function normalizeAngle(deg) {
+    return ((deg % 360) + 360) % 360;
+  }
+
+  function computeTowerEfficiency(tower) {
+    const diffRad = ((tower.rotorAngle - tower.targetAngle) * Math.PI) / 180;
+    // 1.0 when aligned with targetAngle, smoothly drops to 0.0 at 180° off
+    return (Math.cos(diffRad) + 1) * 0.5;
   }
 
   // Active towers for the currently loaded level (repopulated by applyLevel)
@@ -901,7 +916,7 @@
     // Rotating anemometer arms & jade cups (pseudo-3D foreshortened spin)
     const hubY = topY - 8;
 
-    // Selection ring around rotor hub
+    // Selection ring & angle protractor dial around rotor hub
     if (isSelected || isHovered) {
       const ringRadius = 38 + Math.sin(state.time * 4) * (isSelected ? 2 : 0.8);
       ctx.save();
@@ -913,6 +928,26 @@
       ctx.stroke();
       ctx.restore();
     }
+
+    // Current rotorAngle pointer needle (controlled angular orientation)
+    const dirRad = ((tower.rotorAngle - 90) * Math.PI) / 180;
+    const ptrLen = 36;
+    const px = Math.cos(dirRad) * ptrLen;
+    const py = hubY + Math.sin(dirRad) * ptrLen;
+    ctx.save();
+    ctx.strokeStyle = isSelected ? '#ffe092' : 'rgba(230, 198, 124, 0.65)';
+    ctx.lineWidth = isSelected ? 2.4 : 1.6;
+    ctx.beginPath();
+    ctx.moveTo(0, hubY);
+    ctx.lineTo(px, py);
+    ctx.stroke();
+
+    // Small arrowhead tip at the rotorAngle heading
+    ctx.fillStyle = isSelected ? '#ffe092' : '#e6c67c';
+    ctx.beginPath();
+    ctx.arc(px, py, isSelected ? 3.5 : 2.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
 
     // Activation pulse ripple
     if (tower.pulse > 0.01) {
@@ -957,30 +992,34 @@
     ctx.arc(0, hubY, isSelected ? 5.2 : 4.5, 0, Math.PI * 2);
     ctx.fill();
 
-    // Floating jade-tablet indicator above selected tower
+    // Floating jade-tablet indicator above selected tower (angle & efficiency)
     if (isSelected) {
-      const badgeY = hubY - 54;
-      ctx.fillStyle = 'rgba(9, 24, 21, 0.86)';
-      ctx.strokeStyle = 'rgba(230, 198, 124, 0.82)';
+      const badgeY = hubY - 56;
+      ctx.fillStyle = 'rgba(9, 24, 21, 0.88)';
+      ctx.strokeStyle = 'rgba(230, 198, 124, 0.86)';
       ctx.lineWidth = 1.4;
       ctx.beginPath();
-      ctx.roundRect(-28, badgeY - 12, 56, 22, 6);
+      ctx.roundRect(-38, badgeY - 13, 76, 24, 6);
       ctx.fill();
       ctx.stroke();
 
-      // Tower numeral
+      // Tower numeral & degree readout
       ctx.fillStyle = '#e6c67c';
       ctx.font = '700 10px system-ui, -apple-system, sans-serif';
-      ctx.textAlign = 'center';
+      ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(tower.label, -14, badgeY - 1);
+      ctx.fillText(tower.label, -31, badgeY - 1);
 
-      // Power calibration mini-bar (0.4 to 2.0 mapped to 0..1)
-      const norm = Math.max(0, Math.min(1, (tower.power - 0.4) / 1.6));
+      ctx.fillStyle = '#eef7f3';
+      ctx.textAlign = 'right';
+      ctx.fillText(`${Math.round(tower.rotorAngle)}°`, 31, badgeY - 1);
+
+      // Efficiency bar based on angle alignment
+      const eff = Math.max(0, Math.min(1, tower.efficiency));
       ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
-      ctx.fillRect(-3, badgeY - 4, 25, 6);
-      ctx.fillStyle = '#4cd4a9';
-      ctx.fillRect(-3, badgeY - 4, 25 * norm, 6);
+      ctx.fillRect(-31, badgeY + 6, 62, 3);
+      ctx.fillStyle = eff > 0.85 ? '#6ef0c2' : '#4cd4a9';
+      ctx.fillRect(-31, badgeY + 6, 62 * eff, 3);
     }
 
     ctx.restore();
@@ -1086,6 +1125,16 @@
     }
   }
 
+  function rotateSelectedTower(deltaDeg) {
+    const tower = anemometerTowers[state.selectedTowerIndex];
+    if (!tower) return;
+    tower.rotorAngle = normalizeAngle(tower.rotorAngle + deltaDeg);
+    tower.efficiency = computeTowerEfficiency(tower);
+    tower.pulse = Math.max(tower.pulse, 0.72);
+    const pitch = 360 + tower.efficiency * 340;
+    playChime(pitch, 0.1, 0.038);
+  }
+
   function adjustTowerPower(delta) {
     const tower = anemometerTowers[state.selectedTowerIndex];
     if (!tower) return;
@@ -1128,12 +1177,23 @@
       const hit = hitTestTower(pt.x, pt.y);
       if (hit >= 0) {
         if (hit === state.selectedTowerIndex) {
-          pulseSelectedTower();
+          rotateSelectedTower(15);
         } else {
           selectTower(hit, true);
         }
       }
     });
+
+    canvas.addEventListener('wheel', (event) => {
+      if (state.gameState !== GAME_STATES.PLAYING) return;
+      const pt = getLogicalPoint(event);
+      const hit = hitTestTower(pt.x, pt.y);
+      if (hit >= 0) {
+        event.preventDefault();
+        if (hit !== state.selectedTowerIndex) selectTower(hit, false);
+        rotateSelectedTower(event.deltaY < 0 ? 15 : -15);
+      }
+    }, { passive: false });
 
     window.addEventListener('keydown', (event) => {
       if (state.gameState !== GAME_STATES.PLAYING) return;
@@ -1155,13 +1215,13 @@
         case 'w':
         case 'W':
           event.preventDefault();
-          adjustTowerPower(0.2);
+          rotateSelectedTower(15);
           break;
         case 'ArrowDown':
         case 's':
         case 'S':
           event.preventDefault();
-          adjustTowerPower(-0.2);
+          rotateSelectedTower(-15);
           break;
         case ' ':
         case 'Enter':
@@ -1191,7 +1251,9 @@
     state.time += dt;
 
     for (const tower of anemometerTowers) {
-      tower.angle += tower.spinSpeed * tower.power * CONFIG.windSpeed * dt;
+      tower.efficiency = computeTowerEfficiency(tower);
+      const effectiveSpin = 0.28 + 0.72 * tower.efficiency;
+      tower.angle += tower.spinSpeed * tower.power * effectiveSpin * CONFIG.windSpeed * dt;
       if (tower.pulse > 0) {
         tower.pulse = Math.max(0, tower.pulse - dt * 1.9);
       }
