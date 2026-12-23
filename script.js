@@ -70,13 +70,184 @@
   ];
 
   /* --------------------------------------------------------------------------
+   * Levels & Menu Configuration
+   * -------------------------------------------------------------------------- */
+  const LEVELS = [
+    { id: 1, name: 'Dawn Courtyard', windLabel: 'Gentle · E', windSpeed: 0.9 },
+    { id: 2, name: 'Jade Bridge', windLabel: 'Breeze · E', windSpeed: 1.15 },
+    { id: 3, name: 'Misty Pavilion', windLabel: 'Brisk · NE', windSpeed: 1.45 },
+    { id: 4, name: 'Twin Spires', windLabel: 'Gusty · E', windSpeed: 1.85 },
+    { id: 5, name: 'Imperial Summit', windLabel: 'Gale · ENE', windSpeed: 2.3 },
+  ];
+
+  /* --------------------------------------------------------------------------
    * Application State
    * -------------------------------------------------------------------------- */
   const state = {
     time: 0,
     lastTimestamp: 0,
     rafId: null,
+    soundEnabled: true,
+    selectedLevel: LEVELS[0],
+    audioCtx: null,
   };
+
+  /* --------------------------------------------------------------------------
+   * Web Audio UI Chimes (No external audio files required)
+   * -------------------------------------------------------------------------- */
+  function playChime(frequency = 523.25, duration = 0.14, gainValue = 0.045) {
+    if (!state.soundEnabled) return;
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return;
+
+    if (!state.audioCtx) {
+      state.audioCtx = new AudioContextClass();
+    }
+    if (state.audioCtx.state === 'suspended') {
+      state.audioCtx.resume().catch(() => {});
+    }
+
+    const now = state.audioCtx.currentTime;
+    const osc = state.audioCtx.createOscillator();
+    const gain = state.audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(frequency, now);
+    gain.gain.setValueAtTime(gainValue, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+    osc.connect(gain);
+    gain.connect(state.audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + duration);
+  }
+
+  /* --------------------------------------------------------------------------
+   * Main Menu & Modal Interactions
+   * -------------------------------------------------------------------------- */
+  function setupMenu() {
+    const mainMenu = document.getElementById('main-menu');
+    const gameHud = document.getElementById('game-hud');
+    const instructionsModal = document.getElementById('instructions-modal');
+    const levelsModal = document.getElementById('levels-modal');
+    const levelGrid = document.getElementById('level-grid');
+
+    const btnPlay = document.getElementById('btn-play');
+    const btnLevels = document.getElementById('btn-levels');
+    const btnInstructions = document.getElementById('btn-instructions');
+    const btnSound = document.getElementById('btn-sound');
+    const btnSoundLabel = document.getElementById('btn-sound-label');
+    const btnHudSound = document.getElementById('btn-hud-sound');
+    const btnBackMenu = document.getElementById('btn-back-menu');
+
+    const hudLevelCode = document.getElementById('hud-level-code');
+    const hudLevelName = document.getElementById('hud-level-name');
+    const hudWindLabel = document.getElementById('hud-wind-label');
+
+    function updateSoundUI() {
+      const pressed = String(state.soundEnabled);
+      if (btnSound) btnSound.setAttribute('aria-pressed', pressed);
+      if (btnHudSound) btnHudSound.setAttribute('aria-pressed', pressed);
+      if (btnSoundLabel) btnSoundLabel.textContent = state.soundEnabled ? 'Sound: On' : 'Sound: Off';
+    }
+
+    function applyLevel(level) {
+      state.selectedLevel = level;
+      CONFIG.windSpeed = level.windSpeed;
+      if (hudLevelCode) hudLevelCode.textContent = `Level ${level.id}`;
+      if (hudLevelName) hudLevelName.textContent = level.name;
+      if (hudWindLabel) hudWindLabel.textContent = level.windLabel;
+
+      if (levelGrid) {
+        levelGrid.querySelectorAll('.level-card').forEach((card) => {
+          card.classList.toggle('is-selected', Number(card.dataset.levelId) === level.id);
+        });
+      }
+    }
+
+    function startLevel(level) {
+      applyLevel(level);
+      playChime(659.25, 0.22, 0.055);
+      levelsModal?.classList.add('is-hidden');
+      instructionsModal?.classList.add('is-hidden');
+      mainMenu?.classList.add('is-hidden');
+      gameHud?.classList.remove('is-hidden');
+    }
+
+    function returnToMenu() {
+      playChime(440, 0.14, 0.04);
+      gameHud?.classList.add('is-hidden');
+      mainMenu?.classList.remove('is-hidden');
+    }
+
+    function openModal(modalEl) {
+      playChime(587.33, 0.14, 0.04);
+      modalEl?.classList.remove('is-hidden');
+    }
+
+    function closeModal(modalEl) {
+      playChime(392, 0.12, 0.035);
+      modalEl?.classList.add('is-hidden');
+    }
+
+    // Build level cards
+    if (levelGrid) {
+      levelGrid.innerHTML = '';
+      for (const level of LEVELS) {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'level-card';
+        card.dataset.levelId = String(level.id);
+        card.setAttribute('role', 'listitem');
+        if (level.id === state.selectedLevel.id) {
+          card.classList.add('is-selected');
+        }
+        card.innerHTML = `
+          <span class="level-num">Level ${level.id}</span>
+          <span class="level-name">${level.name}</span>
+          <span class="level-wind">${level.windLabel}</span>
+        `;
+        card.addEventListener('click', () => startLevel(level));
+        levelGrid.appendChild(card);
+      }
+    }
+
+    btnPlay?.addEventListener('click', () => startLevel(state.selectedLevel));
+    btnLevels?.addEventListener('click', () => openModal(levelsModal));
+    btnInstructions?.addEventListener('click', () => openModal(instructionsModal));
+    btnBackMenu?.addEventListener('click', returnToMenu);
+
+    const toggleSound = () => {
+      state.soundEnabled = !state.soundEnabled;
+      updateSoundUI();
+      if (state.soundEnabled) playChime(783.99, 0.16, 0.045);
+    };
+    btnSound?.addEventListener('click', toggleSound);
+    btnHudSound?.addEventListener('click', toggleSound);
+
+    document.querySelectorAll('[data-close-modal]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = document.getElementById(btn.getAttribute('data-close-modal'));
+        closeModal(target);
+      });
+    });
+
+    // Close modals when clicking the backdrop or pressing Escape
+    [instructionsModal, levelsModal].forEach((modal) => {
+      modal?.addEventListener('click', (event) => {
+        if (event.target === modal) closeModal(modal);
+      });
+    });
+
+    window.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        if (!instructionsModal?.classList.contains('is-hidden')) closeModal(instructionsModal);
+        if (!levelsModal?.classList.contains('is-hidden')) closeModal(levelsModal);
+      }
+    });
+
+    updateSoundUI();
+    applyLevel(state.selectedLevel);
+  }
 
   /* --------------------------------------------------------------------------
    * Viewport & Resize Handling
@@ -620,6 +791,7 @@
    * -------------------------------------------------------------------------- */
   function init() {
     handleResize();
+    setupMenu();
     window.addEventListener('resize', handleResize);
     state.rafId = window.requestAnimationFrame(loop);
   }
