@@ -55,9 +55,9 @@
   ];
 
   const anemometerTowers = [
-    { x: 190, y: 382, height: 152, scale: 0.92, spinSpeed: 2.2, phase: 0.0 },
-    { x: 480, y: 334, height: 198, scale: 1.12, spinSpeed: 2.8, phase: 1.2 },
-    { x: 772, y: 382, height: 152, scale: 0.92, spinSpeed: 2.4, phase: 2.4 },
+    { id: 1, label: 'I', x: 190, y: 382, height: 152, scale: 0.92, spinSpeed: 2.2, phase: 0.0, power: 1.0, angle: 0, pulse: 0 },
+    { id: 2, label: 'II', x: 480, y: 334, height: 198, scale: 1.12, spinSpeed: 2.8, phase: 1.2, power: 1.0, angle: 1.2, pulse: 0 },
+    { id: 3, label: 'III', x: 772, y: 382, height: 152, scale: 0.92, spinSpeed: 2.4, phase: 2.4, power: 1.0, angle: 2.4, pulse: 0 },
   ];
 
   const lanterns = [
@@ -101,6 +101,8 @@
     gameState: GAME_STATES.MENU,
     soundEnabled: true,
     selectedLevel: LEVELS[0],
+    selectedTowerIndex: 1, // Center tower selected by default
+    hoveredTowerIndex: -1,
     audioCtx: null,
   };
 
@@ -733,18 +735,38 @@
     ctx.restore();
   }
 
-  function drawAnemometerTower(tower) {
-    const { x, y, height, scale, spinSpeed, phase } = tower;
-    const angle = state.time * spinSpeed * CONFIG.windSpeed + phase;
+  function drawAnemometerTower(tower, index) {
+    const { x, y, height, scale } = tower;
+    const angle = tower.angle;
+    const isPlaying = state.gameState === GAME_STATES.PLAYING;
+    const isSelected = isPlaying && index === state.selectedTowerIndex;
+    const isHovered = isPlaying && index === state.hoveredTowerIndex && !isSelected;
 
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(scale, scale);
 
+    // Ground selection / hover halo
+    if (isSelected || isHovered) {
+      const haloGrad = ctx.createRadialGradient(0, -10, 6, 0, -10, 56);
+      if (isSelected) {
+        haloGrad.addColorStop(0, 'rgba(110, 240, 194, 0.38)');
+        haloGrad.addColorStop(0.65, 'rgba(230, 198, 124, 0.16)');
+        haloGrad.addColorStop(1, 'rgba(230, 198, 124, 0)');
+      } else {
+        haloGrad.addColorStop(0, 'rgba(110, 240, 194, 0.22)');
+        haloGrad.addColorStop(1, 'rgba(110, 240, 194, 0)');
+      }
+      ctx.fillStyle = haloGrad;
+      ctx.beginPath();
+      ctx.ellipse(0, -10, 56, 18, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     // Stone base plinth
     ctx.fillStyle = '#5e736c';
     ctx.fillRect(-26, -14, 52, 14);
-    ctx.fillStyle = '#7f968e';
+    ctx.fillStyle = isSelected ? '#9fd0bf' : '#7f968e';
     ctx.fillRect(-30, -18, 60, 5);
 
     // Tapered timber & jade tower body
@@ -758,9 +780,13 @@
     ctx.closePath();
     ctx.fill();
 
-    // Cross-bracing highlights
-    ctx.strokeStyle = 'rgba(76, 212, 169, 0.35)';
-    ctx.lineWidth = 2;
+    // Cross-bracing highlights (brighter when selected/hovered)
+    ctx.strokeStyle = isSelected
+      ? 'rgba(110, 240, 194, 0.85)'
+      : isHovered
+        ? 'rgba(110, 240, 194, 0.58)'
+        : 'rgba(76, 212, 169, 0.35)';
+    ctx.lineWidth = isSelected ? 2.6 : 2;
     ctx.beginPath();
     ctx.moveTo(-14, -36);
     ctx.lineTo(12, -74);
@@ -770,7 +796,7 @@
 
     // Curved jade roof eave beneath anemometer mast
     const eaveY = topY + 36;
-    ctx.fillStyle = '#1f6a56';
+    ctx.fillStyle = isSelected ? '#28856c' : '#1f6a56';
     ctx.beginPath();
     ctx.moveTo(-34, eaveY + 4);
     ctx.quadraticCurveTo(0, eaveY - 16, 34, eaveY + 4);
@@ -779,8 +805,8 @@
     ctx.closePath();
     ctx.fill();
 
-    ctx.strokeStyle = '#e6c67c';
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = isSelected ? '#ffe092' : '#e6c67c';
+    ctx.lineWidth = isSelected ? 2 : 1.5;
     ctx.beginPath();
     ctx.moveTo(-34, eaveY + 4);
     ctx.quadraticCurveTo(0, eaveY - 16, 34, eaveY + 4);
@@ -792,6 +818,30 @@
 
     // Rotating anemometer arms & jade cups (pseudo-3D foreshortened spin)
     const hubY = topY - 8;
+
+    // Selection ring around rotor hub
+    if (isSelected || isHovered) {
+      const ringRadius = 38 + Math.sin(state.time * 4) * (isSelected ? 2 : 0.8);
+      ctx.save();
+      ctx.strokeStyle = isSelected ? 'rgba(230, 198, 124, 0.9)' : 'rgba(110, 240, 194, 0.55)';
+      ctx.lineWidth = isSelected ? 2 : 1.4;
+      ctx.setLineDash([6, 5]);
+      ctx.beginPath();
+      ctx.arc(0, hubY, ringRadius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Activation pulse ripple
+    if (tower.pulse > 0.01) {
+      const r = 18 + (1 - tower.pulse) * 44;
+      ctx.strokeStyle = `rgba(110, 240, 194, ${tower.pulse * 0.85})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, hubY, r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
     const armRadius = 28;
     for (let i = 0; i < 3; i++) {
       const a = angle + (i * Math.PI * 2) / 3;
@@ -819,10 +869,36 @@
     }
 
     // Center finial hub
-    ctx.fillStyle = '#e6c67c';
+    ctx.fillStyle = isSelected ? '#ffe59c' : '#e6c67c';
     ctx.beginPath();
-    ctx.arc(0, hubY, 4.5, 0, Math.PI * 2);
+    ctx.arc(0, hubY, isSelected ? 5.2 : 4.5, 0, Math.PI * 2);
     ctx.fill();
+
+    // Floating jade-tablet indicator above selected tower
+    if (isSelected) {
+      const badgeY = hubY - 54;
+      ctx.fillStyle = 'rgba(9, 24, 21, 0.86)';
+      ctx.strokeStyle = 'rgba(230, 198, 124, 0.82)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(-28, badgeY - 12, 56, 22, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      // Tower numeral
+      ctx.fillStyle = '#e6c67c';
+      ctx.font = '700 10px system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(tower.label, -14, badgeY - 1);
+
+      // Power calibration mini-bar (0.4 to 2.0 mapped to 0..1)
+      const norm = Math.max(0, Math.min(1, (tower.power - 0.4) / 1.6));
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+      ctx.fillRect(-3, badgeY - 4, 25, 6);
+      ctx.fillStyle = '#4cd4a9';
+      ctx.fillRect(-3, badgeY - 4, 25 * norm, 6);
+    }
 
     ctx.restore();
   }
@@ -841,8 +917,8 @@
     drawBalustrade(816, 384, 92, 3);
 
     // Anemometer towers
-    for (const tower of anemometerTowers) {
-      drawAnemometerTower(tower);
+    for (let i = 0; i < anemometerTowers.length; i++) {
+      drawAnemometerTower(anemometerTowers[i], i);
     }
 
     // Foreground grand terrace floor
@@ -895,11 +971,144 @@
   }
 
   /* --------------------------------------------------------------------------
+   * Player Interaction (Mouse & Keyboard Controls)
+   * -------------------------------------------------------------------------- */
+  function getLogicalPoint(event) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((event.clientX - rect.left) / rect.width) * CONFIG.logicalWidth,
+      y: ((event.clientY - rect.top) / rect.height) * CONFIG.logicalHeight,
+    };
+  }
+
+  function hitTestTower(lx, ly) {
+    for (let i = 0; i < anemometerTowers.length; i++) {
+      const t = anemometerTowers[i];
+      const halfW = 46 * t.scale;
+      const topY = t.y - (t.height + 52) * t.scale;
+      if (lx >= t.x - halfW && lx <= t.x + halfW && ly >= topY && ly <= t.y + 8) {
+        return i;
+      }
+    }
+    return -1;
+  }
+
+  function selectTower(index, playFeedback = true) {
+    const clamped = ((index % anemometerTowers.length) + anemometerTowers.length) % anemometerTowers.length;
+    state.selectedTowerIndex = clamped;
+    const tower = anemometerTowers[clamped];
+    if (playFeedback) {
+      tower.pulse = Math.max(tower.pulse, 0.55);
+      playChime(440 + clamped * 110, 0.12, 0.04);
+    }
+  }
+
+  function adjustTowerPower(delta) {
+    const tower = anemometerTowers[state.selectedTowerIndex];
+    if (!tower) return;
+    tower.power = Math.max(0.4, Math.min(2.0, Number((tower.power + delta).toFixed(2))));
+    tower.pulse = 0.85;
+    const pitch = 392 + ((tower.power - 0.4) / 1.6) * 392;
+    playChime(pitch, 0.12, 0.042);
+  }
+
+  function pulseSelectedTower() {
+    const tower = anemometerTowers[state.selectedTowerIndex];
+    if (!tower) return;
+    tower.angle += 0.9;
+    tower.pulse = 1.0;
+    const pitch = 523.25 + state.selectedTowerIndex * 88;
+    playChime(pitch, 0.18, 0.055);
+  }
+
+  function setupInteractions() {
+    canvas.addEventListener('pointermove', (event) => {
+      if (state.gameState !== GAME_STATES.PLAYING) {
+        state.hoveredTowerIndex = -1;
+        canvas.style.cursor = 'default';
+        return;
+      }
+      const pt = getLogicalPoint(event);
+      const hit = hitTestTower(pt.x, pt.y);
+      state.hoveredTowerIndex = hit;
+      canvas.style.cursor = hit >= 0 ? 'pointer' : 'default';
+    });
+
+    canvas.addEventListener('pointerleave', () => {
+      state.hoveredTowerIndex = -1;
+      canvas.style.cursor = 'default';
+    });
+
+    canvas.addEventListener('click', (event) => {
+      if (state.gameState !== GAME_STATES.PLAYING) return;
+      const pt = getLogicalPoint(event);
+      const hit = hitTestTower(pt.x, pt.y);
+      if (hit >= 0) {
+        if (hit === state.selectedTowerIndex) {
+          pulseSelectedTower();
+        } else {
+          selectTower(hit, true);
+        }
+      }
+    });
+
+    window.addEventListener('keydown', (event) => {
+      if (state.gameState !== GAME_STATES.PLAYING) return;
+
+      switch (event.key) {
+        case 'ArrowLeft':
+        case 'a':
+        case 'A':
+          event.preventDefault();
+          selectTower(state.selectedTowerIndex - 1);
+          break;
+        case 'ArrowRight':
+        case 'd':
+        case 'D':
+          event.preventDefault();
+          selectTower(state.selectedTowerIndex + 1);
+          break;
+        case 'ArrowUp':
+        case 'w':
+        case 'W':
+          event.preventDefault();
+          adjustTowerPower(0.2);
+          break;
+        case 'ArrowDown':
+        case 's':
+        case 'S':
+          event.preventDefault();
+          adjustTowerPower(-0.2);
+          break;
+        case ' ':
+        case 'Enter':
+          event.preventDefault();
+          pulseSelectedTower();
+          break;
+        case '1':
+        case '2':
+        case '3':
+          selectTower(Number(event.key) - 1);
+          break;
+        default:
+          break;
+      }
+    });
+  }
+
+  /* --------------------------------------------------------------------------
    * Core Loop (Update & Render)
    * -------------------------------------------------------------------------- */
   function update(dt) {
     if (state.gameState === GAME_STATES.PAUSED) return;
     state.time += dt;
+
+    for (const tower of anemometerTowers) {
+      tower.angle += tower.spinSpeed * tower.power * CONFIG.windSpeed * dt;
+      if (tower.pulse > 0) {
+        tower.pulse = Math.max(0, tower.pulse - dt * 1.9);
+      }
+    }
 
     for (const cloud of clouds) {
       cloud.x += cloud.speed * CONFIG.windSpeed * dt;
@@ -947,6 +1156,7 @@
   function init() {
     handleResize();
     setupMenu();
+    setupInteractions();
     window.addEventListener('resize', handleResize);
     state.rafId = window.requestAnimationFrame(loop);
   }
