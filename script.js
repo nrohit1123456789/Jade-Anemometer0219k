@@ -183,6 +183,7 @@
       windSpeed: 1.15,
       counterweightsEnabled: true,
       spotlightEnabled: true,
+      crackRate: 0.011,
       towers: [
         { id: 1, label: 'I', x: 165, y: 392, height: 152, scale: 0.94, spinSpeed: 2.2, phase: 0.0, power: 1.0, rotorAngle: 45, targetAngle: 90, cupCount: 3 },
         { id: 2, label: 'II', x: 375, y: 334, height: 186, scale: 1.04, spinSpeed: 2.6, phase: 0.9, power: 1.08, rotorAngle: 210, targetAngle: 75, cupCount: 4 },
@@ -1674,9 +1675,10 @@
 
     // Update cracking stone counterweights on levels where enabled (e.g. Level 2+)
     if (state.gameState === GAME_STATES.PLAYING && state.selectedLevel?.counterweightsEnabled) {
+      const baseRate = state.selectedLevel.crackRate ?? 0.014;
       for (const tower of anemometerTowers) {
         // Balanced towers crack much more slowly than unbalanced ones
-        const crackRate = tower.isBalanced ? 0.004 : 0.018;
+        const crackRate = tower.isBalanced ? baseRate * 0.2 : baseRate;
         tower.crackProgress = Math.min(1, (tower.crackProgress || 0) + crackRate * dt);
         if (tower.crackProgress >= 1) {
           window.JadeGameState?.triggerGameOver(
@@ -1792,14 +1794,14 @@
     const originX = w / 2;
     const originY = 48;
     // Continuously sweep the spotlight cone across the terrace garden
-    const sweepAngle = Math.PI * 0.5 + Math.sin(state.time * 0.58) * 0.92;
-    const halfCone = 0.28;
-    const range = 620;
+    const sweepAngle = Math.PI * 0.5 + Math.sin(state.time * 0.5) * 0.9;
+    const halfCone = 0.36;
+    const range = 640;
 
-    // 1. Darken the entire scene on the offscreen mask
+    // 1. Darken the entire scene on the offscreen mask (kept readable for fair play)
     spotlightCtx.globalCompositeOperation = 'source-over';
     spotlightCtx.clearRect(0, 0, w, h);
-    spotlightCtx.fillStyle = 'rgba(4, 12, 11, 0.72)';
+    spotlightCtx.fillStyle = 'rgba(4, 12, 11, 0.64)';
     spotlightCtx.fillRect(0, 0, w, h);
 
     // 2. Cut out the rotating spotlight cone with a soft radial falloff
