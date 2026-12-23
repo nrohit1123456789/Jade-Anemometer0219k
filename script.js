@@ -181,6 +181,7 @@
       windLabel: 'Breeze · E',
       windSpeed: 1.15,
       counterweightsEnabled: true,
+      spotlightEnabled: true,
       towers: [
         { id: 1, label: 'I', x: 165, y: 392, height: 152, scale: 0.94, spinSpeed: 2.2, phase: 0.0, power: 1.0, rotorAngle: 45, targetAngle: 90, cupCount: 3 },
         { id: 2, label: 'II', x: 375, y: 334, height: 186, scale: 1.04, spinSpeed: 2.6, phase: 0.9, power: 1.08, rotorAngle: 210, targetAngle: 75, cupCount: 4 },
@@ -1670,11 +1671,87 @@
     ctx.restore();
   }
 
+  // Dedicated offscreen canvas for the Level 2 rotating spotlight cone mask
+  const spotlightCanvas = document.createElement('canvas');
+  spotlightCanvas.width = CONFIG.logicalWidth;
+  spotlightCanvas.height = CONFIG.logicalHeight;
+  const spotlightCtx = spotlightCanvas.getContext('2d');
+
+  function drawRotatingSpotlight() {
+    if (state.gameState === GAME_STATES.MENU
+      || state.gameState === GAME_STATES.INSTRUCTIONS
+      || state.gameState === GAME_STATES.LEVEL_SELECT) {
+      return;
+    }
+    if (!state.selectedLevel?.spotlightEnabled || !spotlightCtx) return;
+
+    const { logicalWidth: w, logicalHeight: h } = CONFIG;
+    const originX = w / 2;
+    const originY = 48;
+    // Continuously sweep the spotlight cone across the terrace garden
+    const sweepAngle = Math.PI * 0.5 + Math.sin(state.time * 0.58) * 0.92;
+    const halfCone = 0.28;
+    const range = 620;
+
+    // 1. Darken the entire scene on the offscreen mask
+    spotlightCtx.globalCompositeOperation = 'source-over';
+    spotlightCtx.clearRect(0, 0, w, h);
+    spotlightCtx.fillStyle = 'rgba(4, 12, 11, 0.72)';
+    spotlightCtx.fillRect(0, 0, w, h);
+
+    // 2. Cut out the rotating spotlight cone with a soft radial falloff
+    spotlightCtx.globalCompositeOperation = 'destination-out';
+    const coneGrad = spotlightCtx.createRadialGradient(originX, originY, 16, originX, originY, range);
+    coneGrad.addColorStop(0, 'rgba(0, 0, 0, 1)');
+    coneGrad.addColorStop(0.7, 'rgba(0, 0, 0, 0.95)');
+    coneGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    spotlightCtx.fillStyle = coneGrad;
+
+    spotlightCtx.beginPath();
+    spotlightCtx.moveTo(originX, originY);
+    spotlightCtx.arc(originX, originY, range, sweepAngle - halfCone, sweepAngle + halfCone);
+    spotlightCtx.closePath();
+    spotlightCtx.fill();
+
+    // Soft ambient halo around the spotlight lantern origin
+    const originGrad = spotlightCtx.createRadialGradient(originX, originY, 8, originX, originY, 110);
+    originGrad.addColorStop(0, 'rgba(0, 0, 0, 0.95)');
+    originGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    spotlightCtx.fillStyle = originGrad;
+    spotlightCtx.beginPath();
+    spotlightCtx.arc(originX, originY, 110, 0, Math.PI * 2);
+    spotlightCtx.fill();
+
+    // Composite mask onto the main canvas
+    ctx.save();
+    ctx.drawImage(spotlightCanvas, 0, 0, w, h);
+
+    // 3. Subtle warm-jade light shaft tint inside the cone for realism
+    const beamGrad = ctx.createRadialGradient(originX, originY, 10, originX, originY, range * 0.9);
+    beamGrad.addColorStop(0, 'rgba(255, 240, 190, 0.2)');
+    beamGrad.addColorStop(0.5, 'rgba(110, 240, 194, 0.08)');
+    beamGrad.addColorStop(1, 'rgba(110, 240, 194, 0)');
+    ctx.fillStyle = beamGrad;
+    ctx.beginPath();
+    ctx.moveTo(originX, originY);
+    ctx.arc(originX, originY, range * 0.9, sweepAngle - halfCone * 0.9, sweepAngle + halfCone * 0.9);
+    ctx.closePath();
+    ctx.fill();
+
+    // Spotlight fixture beacon at top center
+    ctx.fillStyle = '#fff5d6';
+    ctx.beginPath();
+    ctx.arc(originX, originY, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   function render() {
     drawBackground();
     drawWindRibbons();
     drawTerraceEnvironment();
     drawPetals();
+    drawRotatingSpotlight();
     drawSuccessAnimation();
   }
 
