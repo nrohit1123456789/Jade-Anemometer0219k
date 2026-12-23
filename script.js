@@ -168,9 +168,11 @@
       name: 'Dawn Courtyard',
       windLabel: 'Gentle · E',
       windSpeed: 0.9,
+      counterweightsEnabled: false,
+      introHint: 'Select a tower (Click / 1–2) and rotate (Scroll / ↑↓) until both gauges match',
       towers: [
         { id: 1, label: 'I', x: 300, y: 392, height: 168, scale: 1.04, spinSpeed: 2.3, phase: 0.0, power: 1.0, rotorAngle: 90, targetAngle: 90, cupCount: 3 },
-        { id: 2, label: 'II', x: 660, y: 392, height: 168, scale: 1.04, spinSpeed: 2.5, phase: 1.1, power: 1.0, rotorAngle: 210, targetAngle: 90, cupCount: 3 },
+        { id: 2, label: 'II', x: 660, y: 392, height: 168, scale: 1.04, spinSpeed: 2.5, phase: 1.1, power: 1.0, rotorAngle: 150, targetAngle: 90, cupCount: 3 },
       ],
     },
     {
@@ -178,6 +180,7 @@
       name: 'Jade Bridge',
       windLabel: 'Breeze · E',
       windSpeed: 1.15,
+      counterweightsEnabled: true,
       towers: [
         { id: 1, label: 'I', x: 220, y: 392, height: 156, scale: 0.96, spinSpeed: 2.2, phase: 0.0, power: 1.0, rotorAngle: 60, targetAngle: 90, cupCount: 3 },
         { id: 2, label: 'II', x: 480, y: 334, height: 196, scale: 1.1, spinSpeed: 2.7, phase: 1.2, power: 1.0, rotorAngle: 225, targetAngle: 90, cupCount: 3 },
@@ -189,6 +192,7 @@
       name: 'Misty Pavilion',
       windLabel: 'Brisk · NE',
       windSpeed: 1.45,
+      counterweightsEnabled: true,
       towers: [
         { id: 1, label: 'I', x: 190, y: 392, height: 152, scale: 0.94, spinSpeed: 2.3, phase: 0.0, power: 1.0, rotorAngle: 180, targetAngle: 75, cupCount: 3 },
         { id: 2, label: 'II', x: 480, y: 334, height: 198, scale: 1.12, spinSpeed: 2.8, phase: 1.0, power: 1.0, rotorAngle: 75, targetAngle: 75, cupCount: 4 },
@@ -200,6 +204,7 @@
       name: 'Twin Spires',
       windLabel: 'Gusty · E',
       windSpeed: 1.85,
+      counterweightsEnabled: true,
       towers: [
         { id: 1, label: 'I', x: 290, y: 392, height: 178, scale: 1.06, spinSpeed: 2.6, phase: 0.3, power: 1.0, rotorAngle: 30, targetAngle: 105, cupCount: 4 },
         { id: 2, label: 'II', x: 670, y: 392, height: 178, scale: 1.06, spinSpeed: 2.7, phase: 1.5, power: 1.0, rotorAngle: 255, targetAngle: 105, cupCount: 4 },
@@ -210,6 +215,7 @@
       name: 'Imperial Summit',
       windLabel: 'Gale · ENE',
       windSpeed: 2.3,
+      counterweightsEnabled: true,
       towers: [
         { id: 1, label: 'I', x: 185, y: 392, height: 154, scale: 0.94, spinSpeed: 2.4, phase: 0.0, power: 1.0, rotorAngle: 240, targetAngle: 60, cupCount: 4 },
         { id: 2, label: 'II', x: 480, y: 334, height: 204, scale: 1.14, spinSpeed: 2.9, phase: 1.2, power: 1.0, rotorAngle: 60, targetAngle: 60, cupCount: 4 },
@@ -1496,11 +1502,41 @@
     }
   }
 
+  function drawIntroHintBanner() {
+    if (state.gameState !== GAME_STATES.PLAYING) return;
+    const hint = state.selectedLevel?.introHint;
+    if (!hint) return;
+
+    ctx.save();
+    ctx.font = '600 11px system-ui, -apple-system, sans-serif';
+    const textW = ctx.measureText(hint).width;
+    const padX = 16;
+    const boxW = Math.min(textW + padX * 2, CONFIG.logicalWidth - 80);
+    const boxH = 26;
+    const bx = (CONFIG.logicalWidth - boxW) / 2;
+    const by = 82;
+
+    ctx.fillStyle = 'rgba(9, 24, 21, 0.72)';
+    ctx.strokeStyle = 'rgba(76, 212, 169, 0.36)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, boxW, boxH, 999);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#e6f4ef';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(hint, CONFIG.logicalWidth / 2, by + boxH / 2 + 0.5);
+    ctx.restore();
+  }
+
   function render() {
     drawBackground();
     drawWindRibbons();
     drawTerraceEnvironment();
     drawPetals();
+    drawIntroHintBanner();
   }
 
   function loop(timestamp) {
