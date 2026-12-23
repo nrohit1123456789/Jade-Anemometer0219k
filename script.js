@@ -13,6 +13,8 @@
     logicalWidth: 960,
     logicalHeight: 540,
     windSpeed: 1.0, // Base visual wind multiplier for ambient motion
+    balanceToleranceMs: 0.6, // Allowed spread (m/s) from mean for equalized gauges
+    balanceHoldSeconds: 0.75, // How long all gauges must stay balanced to win
   };
 
   /* --------------------------------------------------------------------------
@@ -106,10 +108,32 @@
     const baseMs = CONFIG.windSpeed * 12; // Level base wind in m/s
     const eff = computeTowerEfficiency(tower);
     const gust = includeGust
-      ? Math.sin(state.time * 1.45 + tower.phase) * 0.45 * CONFIG.windSpeed
+      ? Math.sin(state.time * 1.45 + tower.phase) * 0.25 * CONFIG.windSpeed
       : 0;
     const raw = baseMs * (0.22 + 0.78 * eff) * tower.power + gust;
     return Math.max(0, Number(raw.toFixed(1)));
+  }
+
+  function evaluateBalance() {
+    if (anemometerTowers.length === 0) {
+      return { avgMs: 0, allBalanced: false, balancedCount: 0 };
+    }
+    let sum = 0;
+    for (const t of anemometerTowers) {
+      if (t.windSpeedMs == null) t.windSpeedMs = computeTowerWindSpeed(t, false);
+      sum += t.windSpeedMs;
+    }
+    const avgMs = sum / anemometerTowers.length;
+    let balancedCount = 0;
+    for (const t of anemometerTowers) {
+      t.isBalanced = Math.abs(t.windSpeedMs - avgMs) <= CONFIG.balanceToleranceMs;
+      if (t.isBalanced) balancedCount++;
+    }
+    return {
+      avgMs,
+      balancedCount,
+      allBalanced: balancedCount === anemometerTowers.length,
+    };
   }
 
   // Active towers for the currently loaded level (repopulated by applyLevel)
@@ -145,8 +169,8 @@
       windLabel: 'Gentle · E',
       windSpeed: 0.9,
       towers: [
-        { id: 1, label: 'I', x: 300, y: 392, height: 168, scale: 1.04, spinSpeed: 2.3, phase: 0.0, power: 1.0, targetPower: 1.2, cupCount: 3 },
-        { id: 2, label: 'II', x: 660, y: 392, height: 168, scale: 1.04, spinSpeed: 2.5, phase: 1.1, power: 1.0, targetPower: 1.4, cupCount: 3 },
+        { id: 1, label: 'I', x: 300, y: 392, height: 168, scale: 1.04, spinSpeed: 2.3, phase: 0.0, power: 1.0, rotorAngle: 90, targetAngle: 90, cupCount: 3 },
+        { id: 2, label: 'II', x: 660, y: 392, height: 168, scale: 1.04, spinSpeed: 2.5, phase: 1.1, power: 1.0, rotorAngle: 210, targetAngle: 90, cupCount: 3 },
       ],
     },
     {
@@ -155,9 +179,9 @@
       windLabel: 'Breeze · E',
       windSpeed: 1.15,
       towers: [
-        { id: 1, label: 'I', x: 220, y: 392, height: 156, scale: 0.96, spinSpeed: 2.2, phase: 0.0, power: 1.0, targetPower: 1.0, cupCount: 3 },
-        { id: 2, label: 'II', x: 480, y: 334, height: 196, scale: 1.1, spinSpeed: 2.7, phase: 1.2, power: 1.0, targetPower: 1.4, cupCount: 3 },
-        { id: 3, label: 'III', x: 740, y: 392, height: 156, scale: 0.96, spinSpeed: 2.4, phase: 2.4, power: 1.0, targetPower: 1.2, cupCount: 3 },
+        { id: 1, label: 'I', x: 220, y: 392, height: 156, scale: 0.96, spinSpeed: 2.2, phase: 0.0, power: 1.0, rotorAngle: 60, targetAngle: 90, cupCount: 3 },
+        { id: 2, label: 'II', x: 480, y: 334, height: 196, scale: 1.1, spinSpeed: 2.7, phase: 1.2, power: 1.0, rotorAngle: 225, targetAngle: 90, cupCount: 3 },
+        { id: 3, label: 'III', x: 740, y: 392, height: 156, scale: 0.96, spinSpeed: 2.4, phase: 2.4, power: 1.0, rotorAngle: 150, targetAngle: 90, cupCount: 3 },
       ],
     },
     {
@@ -166,9 +190,9 @@
       windLabel: 'Brisk · NE',
       windSpeed: 1.45,
       towers: [
-        { id: 1, label: 'I', x: 190, y: 392, height: 152, scale: 0.94, spinSpeed: 2.3, phase: 0.0, power: 1.0, targetPower: 1.6, cupCount: 3 },
-        { id: 2, label: 'II', x: 480, y: 334, height: 198, scale: 1.12, spinSpeed: 2.8, phase: 1.0, power: 1.0, targetPower: 1.2, cupCount: 4 },
-        { id: 3, label: 'III', x: 770, y: 392, height: 152, scale: 0.94, spinSpeed: 2.5, phase: 2.1, power: 1.0, targetPower: 1.4, cupCount: 3 },
+        { id: 1, label: 'I', x: 190, y: 392, height: 152, scale: 0.94, spinSpeed: 2.3, phase: 0.0, power: 1.0, rotorAngle: 180, targetAngle: 75, cupCount: 3 },
+        { id: 2, label: 'II', x: 480, y: 334, height: 198, scale: 1.12, spinSpeed: 2.8, phase: 1.0, power: 1.0, rotorAngle: 75, targetAngle: 75, cupCount: 4 },
+        { id: 3, label: 'III', x: 770, y: 392, height: 152, scale: 0.94, spinSpeed: 2.5, phase: 2.1, power: 1.0, rotorAngle: 270, targetAngle: 75, cupCount: 3 },
       ],
     },
     {
@@ -177,8 +201,8 @@
       windLabel: 'Gusty · E',
       windSpeed: 1.85,
       towers: [
-        { id: 1, label: 'I', x: 290, y: 392, height: 178, scale: 1.06, spinSpeed: 2.6, phase: 0.3, power: 1.0, targetPower: 1.8, cupCount: 4 },
-        { id: 2, label: 'II', x: 670, y: 392, height: 178, scale: 1.06, spinSpeed: 2.7, phase: 1.5, power: 1.0, targetPower: 0.8, cupCount: 4 },
+        { id: 1, label: 'I', x: 290, y: 392, height: 178, scale: 1.06, spinSpeed: 2.6, phase: 0.3, power: 1.0, rotorAngle: 30, targetAngle: 105, cupCount: 4 },
+        { id: 2, label: 'II', x: 670, y: 392, height: 178, scale: 1.06, spinSpeed: 2.7, phase: 1.5, power: 1.0, rotorAngle: 255, targetAngle: 105, cupCount: 4 },
       ],
     },
     {
@@ -187,9 +211,9 @@
       windLabel: 'Gale · ENE',
       windSpeed: 2.3,
       towers: [
-        { id: 1, label: 'I', x: 185, y: 392, height: 154, scale: 0.94, spinSpeed: 2.4, phase: 0.0, power: 1.0, targetPower: 1.6, cupCount: 4 },
-        { id: 2, label: 'II', x: 480, y: 334, height: 204, scale: 1.14, spinSpeed: 2.9, phase: 1.2, power: 1.0, targetPower: 2.0, cupCount: 4 },
-        { id: 3, label: 'III', x: 775, y: 392, height: 154, scale: 0.94, spinSpeed: 2.5, phase: 2.4, power: 1.0, targetPower: 1.0, cupCount: 4 },
+        { id: 1, label: 'I', x: 185, y: 392, height: 154, scale: 0.94, spinSpeed: 2.4, phase: 0.0, power: 1.0, rotorAngle: 240, targetAngle: 60, cupCount: 4 },
+        { id: 2, label: 'II', x: 480, y: 334, height: 204, scale: 1.14, spinSpeed: 2.9, phase: 1.2, power: 1.0, rotorAngle: 60, targetAngle: 60, cupCount: 4 },
+        { id: 3, label: 'III', x: 775, y: 392, height: 154, scale: 0.94, spinSpeed: 2.5, phase: 2.4, power: 1.0, rotorAngle: 165, targetAngle: 60, cupCount: 4 },
       ],
     },
   ];
@@ -204,8 +228,10 @@
     gameState: GAME_STATES.MENU,
     soundEnabled: true,
     selectedLevel: LEVELS[0],
-    selectedTowerIndex: 1, // Center tower selected by default
+    selectedTowerIndex: 0,
     hoveredTowerIndex: -1,
+    balanceHoldTimer: 0,
+    levelAvgMs: 0,
     audioCtx: null,
   };
 
@@ -298,6 +324,9 @@
       anemometerTowers = (level.towers || []).map((cfg) => createAnemometerTower(cfg));
       state.selectedTowerIndex = 0;
       state.hoveredTowerIndex = -1;
+      state.balanceHoldTimer = 0;
+      const { avgMs } = evaluateBalance();
+      state.levelAvgMs = avgMs;
 
       if (hudLevelCode) hudLevelCode.textContent = `Level ${level.id}`;
       if (hudLevelName) hudLevelName.textContent = level.name;
@@ -1035,40 +1064,52 @@
     ctx.restore();
   }
 
-  function drawTowerWindGauge(tower, isSelected) {
-    const gaugeW = 92;
-    const gaugeH = 34;
+  function drawTowerWindGauge(tower, isSelected, avgMs) {
+    const gaugeW = 98;
+    const gaugeH = 40;
     const gx = tower.x - gaugeW / 2;
     const gy = tower.y + 14;
     const maxMs = 32;
     const speed = tower.windSpeedMs ?? computeTowerWindSpeed(tower, false);
     const fillRatio = Math.max(0, Math.min(1, speed / maxMs));
+    const avgRatio = Math.max(0, Math.min(1, avgMs / maxMs));
+    const balanced = Boolean(tower.isBalanced);
 
     ctx.save();
     // Gauge panel
-    ctx.fillStyle = isSelected ? 'rgba(11, 32, 27, 0.92)' : 'rgba(9, 24, 21, 0.82)';
-    ctx.strokeStyle = isSelected ? 'rgba(230, 198, 124, 0.85)' : 'rgba(76, 212, 169, 0.42)';
-    ctx.lineWidth = isSelected ? 1.6 : 1.1;
+    ctx.fillStyle = isSelected ? 'rgba(11, 32, 27, 0.94)' : 'rgba(9, 24, 21, 0.84)';
+    ctx.strokeStyle = balanced
+      ? 'rgba(110, 240, 194, 0.92)'
+      : isSelected
+        ? 'rgba(230, 198, 124, 0.88)'
+        : 'rgba(240, 156, 138, 0.45)';
+    ctx.lineWidth = isSelected || balanced ? 1.7 : 1.1;
     ctx.beginPath();
     ctx.roundRect(gx, gy, gaugeW, gaugeH, 6);
     ctx.fill();
     ctx.stroke();
+
+    // Status indicator dot
+    ctx.fillStyle = balanced ? '#6ef0c2' : '#f0a97a';
+    ctx.beginPath();
+    ctx.arc(gx + 10, gy + 11, 3.2, 0, Math.PI * 2);
+    ctx.fill();
 
     // Label & m/s readout
     ctx.textBaseline = 'middle';
     ctx.font = '700 9px system-ui, -apple-system, sans-serif';
     ctx.fillStyle = '#e6c67c';
     ctx.textAlign = 'left';
-    ctx.fillText(`T${tower.label}`, gx + 7, gy + 11);
+    ctx.fillText(`T${tower.label}`, gx + 17, gy + 11);
 
     ctx.font = '600 10px system-ui, -apple-system, sans-serif';
-    ctx.fillStyle = '#eef7f3';
+    ctx.fillStyle = balanced ? '#b8ffe6' : '#eef7f3';
     ctx.textAlign = 'right';
     ctx.fillText(`${speed.toFixed(1)} m/s`, gx + gaugeW - 7, gy + 11);
 
     // Gauge bar track
     const barX = gx + 7;
-    const barY = gy + 22;
+    const barY = gy + 21;
     const barW = gaugeW - 14;
     const barH = 5;
     ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
@@ -1078,13 +1119,28 @@
 
     // Active wind-speed fill gradient
     const fillGrad = ctx.createLinearGradient(barX, 0, barX + barW, 0);
-    fillGrad.addColorStop(0, '#2d9d7a');
-    fillGrad.addColorStop(0.65, '#59e0b4');
-    fillGrad.addColorStop(1, '#e6c67c');
+    if (balanced) {
+      fillGrad.addColorStop(0, '#38c89a');
+      fillGrad.addColorStop(1, '#7cf7cb');
+    } else {
+      fillGrad.addColorStop(0, '#c4835a');
+      fillGrad.addColorStop(1, '#e6c67c');
+    }
     ctx.fillStyle = fillGrad;
     ctx.beginPath();
     ctx.roundRect(barX, barY, Math.max(3, barW * fillRatio), barH, 3);
     ctx.fill();
+
+    // Target mean tick marker on the bar
+    const tickX = barX + barW * avgRatio;
+    ctx.fillStyle = '#fff5d6';
+    ctx.fillRect(tickX - 1, barY - 2, 2, barH + 4);
+
+    // Status caption
+    ctx.font = '600 8px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = balanced ? '#6ef0c2' : 'rgba(240, 180, 145, 0.88)';
+    ctx.fillText(balanced ? 'BALANCED' : 'ADJUST ROTOR', tower.x, gy + 33);
 
     ctx.restore();
   }
@@ -1112,7 +1168,7 @@
       && state.gameState !== GAME_STATES.INSTRUCTIONS
       && state.gameState !== GAME_STATES.LEVEL_SELECT) {
       for (let i = 0; i < anemometerTowers.length; i++) {
-        drawTowerWindGauge(anemometerTowers[i], i === state.selectedTowerIndex);
+        drawTowerWindGauge(anemometerTowers[i], i === state.selectedTowerIndex, state.levelAvgMs);
       }
     }
 
@@ -1331,6 +1387,24 @@
       tower.angle += tower.spinSpeed * tower.power * effectiveSpin * CONFIG.windSpeed * dt;
       if (tower.pulse > 0) {
         tower.pulse = Math.max(0, tower.pulse - dt * 1.9);
+      }
+    }
+
+    // Evaluate main puzzle objective: all tower wind-speed gauges equalized
+    if (state.gameState === GAME_STATES.PLAYING && anemometerTowers.length > 0) {
+      const { avgMs, allBalanced } = evaluateBalance();
+      state.levelAvgMs = avgMs;
+
+      if (allBalanced) {
+        state.balanceHoldTimer += dt;
+        if (state.balanceHoldTimer >= CONFIG.balanceHoldSeconds) {
+          state.balanceHoldTimer = 0;
+          window.JadeGameState?.completeLevel(
+            `All gauges equalized at ${avgMs.toFixed(1)} m/s!`
+          );
+        }
+      } else {
+        state.balanceHoldTimer = 0;
       }
     }
 
