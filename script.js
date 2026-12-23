@@ -54,11 +54,41 @@
     { x: -60, y: 310, len: 210, speed: 125, amp: 9, alpha: 0.11 },
   ];
 
-  const anemometerTowers = [
-    { id: 1, label: 'I', x: 190, y: 382, height: 152, scale: 0.92, spinSpeed: 2.2, phase: 0.0, power: 1.0, angle: 0, pulse: 0 },
-    { id: 2, label: 'II', x: 480, y: 334, height: 198, scale: 1.12, spinSpeed: 2.8, phase: 1.2, power: 1.0, angle: 1.2, pulse: 0 },
-    { id: 3, label: 'III', x: 772, y: 382, height: 152, scale: 0.92, spinSpeed: 2.4, phase: 2.4, power: 1.0, angle: 2.4, pulse: 0 },
-  ];
+  /* --------------------------------------------------------------------------
+   * Reusable Anemometer Tower Factory
+   * -------------------------------------------------------------------------- */
+  function createAnemometerTower({
+    id,
+    label,
+    x,
+    y,
+    height = 165,
+    scale = 1.0,
+    spinSpeed = 2.4,
+    phase = 0,
+    power = 1.0,
+    targetPower = 1.0,
+    cupCount = 3,
+  }) {
+    return {
+      id,
+      label,
+      x,
+      y,
+      height,
+      scale,
+      spinSpeed,
+      phase,
+      power,
+      targetPower,
+      cupCount,
+      angle: phase,
+      pulse: 0,
+    };
+  }
+
+  // Active towers for the currently loaded level (repopulated by applyLevel)
+  let anemometerTowers = [];
 
   const lanterns = [
     { x: 112, y: 392, scale: 0.95 },
@@ -84,11 +114,59 @@
   });
 
   const LEVELS = [
-    { id: 1, name: 'Dawn Courtyard', windLabel: 'Gentle · E', windSpeed: 0.9 },
-    { id: 2, name: 'Jade Bridge', windLabel: 'Breeze · E', windSpeed: 1.15 },
-    { id: 3, name: 'Misty Pavilion', windLabel: 'Brisk · NE', windSpeed: 1.45 },
-    { id: 4, name: 'Twin Spires', windLabel: 'Gusty · E', windSpeed: 1.85 },
-    { id: 5, name: 'Imperial Summit', windLabel: 'Gale · ENE', windSpeed: 2.3 },
+    {
+      id: 1,
+      name: 'Dawn Courtyard',
+      windLabel: 'Gentle · E',
+      windSpeed: 0.9,
+      towers: [
+        { id: 1, label: 'I', x: 300, y: 392, height: 168, scale: 1.04, spinSpeed: 2.3, phase: 0.0, power: 1.0, targetPower: 1.2, cupCount: 3 },
+        { id: 2, label: 'II', x: 660, y: 392, height: 168, scale: 1.04, spinSpeed: 2.5, phase: 1.1, power: 1.0, targetPower: 1.4, cupCount: 3 },
+      ],
+    },
+    {
+      id: 2,
+      name: 'Jade Bridge',
+      windLabel: 'Breeze · E',
+      windSpeed: 1.15,
+      towers: [
+        { id: 1, label: 'I', x: 220, y: 392, height: 156, scale: 0.96, spinSpeed: 2.2, phase: 0.0, power: 1.0, targetPower: 1.0, cupCount: 3 },
+        { id: 2, label: 'II', x: 480, y: 334, height: 196, scale: 1.1, spinSpeed: 2.7, phase: 1.2, power: 1.0, targetPower: 1.4, cupCount: 3 },
+        { id: 3, label: 'III', x: 740, y: 392, height: 156, scale: 0.96, spinSpeed: 2.4, phase: 2.4, power: 1.0, targetPower: 1.2, cupCount: 3 },
+      ],
+    },
+    {
+      id: 3,
+      name: 'Misty Pavilion',
+      windLabel: 'Brisk · NE',
+      windSpeed: 1.45,
+      towers: [
+        { id: 1, label: 'I', x: 190, y: 392, height: 152, scale: 0.94, spinSpeed: 2.3, phase: 0.0, power: 1.0, targetPower: 1.6, cupCount: 3 },
+        { id: 2, label: 'II', x: 480, y: 334, height: 198, scale: 1.12, spinSpeed: 2.8, phase: 1.0, power: 1.0, targetPower: 1.2, cupCount: 4 },
+        { id: 3, label: 'III', x: 770, y: 392, height: 152, scale: 0.94, spinSpeed: 2.5, phase: 2.1, power: 1.0, targetPower: 1.4, cupCount: 3 },
+      ],
+    },
+    {
+      id: 4,
+      name: 'Twin Spires',
+      windLabel: 'Gusty · E',
+      windSpeed: 1.85,
+      towers: [
+        { id: 1, label: 'I', x: 290, y: 392, height: 178, scale: 1.06, spinSpeed: 2.6, phase: 0.3, power: 1.0, targetPower: 1.8, cupCount: 4 },
+        { id: 2, label: 'II', x: 670, y: 392, height: 178, scale: 1.06, spinSpeed: 2.7, phase: 1.5, power: 1.0, targetPower: 0.8, cupCount: 4 },
+      ],
+    },
+    {
+      id: 5,
+      name: 'Imperial Summit',
+      windLabel: 'Gale · ENE',
+      windSpeed: 2.3,
+      towers: [
+        { id: 1, label: 'I', x: 185, y: 392, height: 154, scale: 0.94, spinSpeed: 2.4, phase: 0.0, power: 1.0, targetPower: 1.6, cupCount: 4 },
+        { id: 2, label: 'II', x: 480, y: 334, height: 204, scale: 1.14, spinSpeed: 2.9, phase: 1.2, power: 1.0, targetPower: 2.0, cupCount: 4 },
+        { id: 3, label: 'III', x: 775, y: 392, height: 154, scale: 0.94, spinSpeed: 2.5, phase: 2.4, power: 1.0, targetPower: 1.0, cupCount: 4 },
+      ],
+    },
   ];
 
   /* --------------------------------------------------------------------------
@@ -192,6 +270,10 @@
     function applyLevel(level) {
       state.selectedLevel = level;
       CONFIG.windSpeed = level.windSpeed;
+      anemometerTowers = (level.towers || []).map((cfg) => createAnemometerTower(cfg));
+      state.selectedTowerIndex = 0;
+      state.hoveredTowerIndex = -1;
+
       if (hudLevelCode) hudLevelCode.textContent = `Level ${level.id}`;
       if (hudLevelName) hudLevelName.textContent = level.name;
       if (hudWindLabel) hudWindLabel.textContent = level.windLabel;
@@ -843,8 +925,9 @@
     }
 
     const armRadius = 28;
-    for (let i = 0; i < 3; i++) {
-      const a = angle + (i * Math.PI * 2) / 3;
+    const cupCount = tower.cupCount || 3;
+    for (let i = 0; i < cupCount; i++) {
+      const a = angle + (i * Math.PI * 2) / cupCount;
       const cx = Math.cos(a) * armRadius;
       const cy = hubY + Math.sin(a) * 6;
       const cupRadius = 5.5 + Math.sin(a) * 1.4;
@@ -1088,8 +1171,12 @@
         case '1':
         case '2':
         case '3':
-          selectTower(Number(event.key) - 1);
+        case '4':
+        case '5': {
+          const idx = Number(event.key) - 1;
+          if (idx < anemometerTowers.length) selectTower(idx);
           break;
+        }
         default:
           break;
       }
